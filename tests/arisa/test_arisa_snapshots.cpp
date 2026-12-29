@@ -410,6 +410,21 @@ public:
             && touch(at(to), provider::TouchPhase::ended, 12);
     }
 
+    /// Whether the accent colour is drawn there, `up` points above the bottom of the element.
+    auto accentAt(std::string_view key, float share, float up) -> bool
+    {
+        const std::optional<composition::Rect> row = areaOf(key);
+        const auto image = providers.gpu().capture();
+        if (!row || !image)
+            return false;
+        const provider::PixelPoint at
+            = pixel(composition::Point{ .x = row->x + row->width * share, .y = row->y + row->height - up });
+        const std::size_t first
+            = (static_cast<std::size_t>(at.y) * image->width() + static_cast<std::size_t>(at.x)) * 4;
+        const auto channel = [&](std::size_t index) { return static_cast<int>(image->pixels()[first + index]); };
+        return channel(2) > 200 && channel(0) < 60;
+    }
+
     auto localBitrate() const -> int { return picture.profile(akira::play::StreamProfile::Local).bitrate(); }
 
     auto connectingOf(const akira::play::ConnectFlow::Ring& ring) -> akira::play::ui::ConnectingScreen::Progress
@@ -1850,6 +1865,7 @@ TEST(arisa_pad_moves_a_slider_only_after_a)
     const int raised = bitrate();
     CHECK(raised > start);
     CHECK(shots.focusedWithin("picture.bitrate"));
+    REQUIRE(shots.settle(60));
     CHECK(shots.write("slider_editing"));
     REQUIRE(press(Button::b));
     CHECK_EQ(bitrate(), start);
@@ -1874,6 +1890,89 @@ TEST(arisa_pad_moves_a_slider_only_after_a)
     CHECK(shots.focusedWithin("picture.bitrate"));
     REQUIRE(press(Button::dpad_right));
     CHECK_EQ(bitrate(), start);
+}
+
+TEST(arisa_pad_changes_a_dock_choice_only_after_a)
+{
+    using provider::Button;
+    Shots shots;
+    REQUIRE(shots.start(shots.streamDock()));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 0)));
+    const auto fps = [&] {
+        return shots.pictureOptions().profile(akira::play::StreamProfile::Local).fps();
+    };
+    const auto press = [&](Button button) { return shots.pad(provider::Buttons{ button }); };
+    for (int step = 0; step < 12 && !shots.focusedWithin("stream-dock.fps"); ++step)
+        REQUIRE(press(Button::dpad_up));
+    REQUIRE(shots.focusedWithin("stream-dock.fps"));
+    REQUIRE(fps() == akira::play::VideoFps::Fps60);
+    CHECK(shots.write("dock_choice_resting"));
+    REQUIRE(press(Button::dpad_left));
+    REQUIRE(press(Button::dpad_right));
+    CHECK(fps() == akira::play::VideoFps::Fps60);
+    for (int step = 0; step < 12 && !shots.focusedWithin("stream-dock.fps"); ++step)
+        REQUIRE(press(Button::dpad_up));
+    REQUIRE(shots.focusedWithin("stream-dock.fps"));
+
+    REQUIRE(press(Button::a));
+    REQUIRE(press(Button::dpad_left));
+    CHECK(fps() == akira::play::VideoFps::Fps30);
+    REQUIRE(press(Button::dpad_left));
+    CHECK(fps() == akira::play::VideoFps::Fps30);
+    CHECK(shots.focusedWithin("stream-dock.fps"));
+    REQUIRE(shots.settle(60));
+    CHECK(shots.accentAt("stream-dock.fps", 0.1F, 18.0F));
+    CHECK(!shots.accentAt("stream-dock.fps", 0.9F, 18.0F));
+    CHECK(shots.write("dock_choice_editing"));
+    REQUIRE(press(Button::b));
+    CHECK(fps() == akira::play::VideoFps::Fps60);
+    CHECK(shots.focusedWithin("stream-dock.fps"));
+
+    REQUIRE(press(Button::a));
+    REQUIRE(press(Button::dpad_left));
+    REQUIRE(press(Button::a));
+    REQUIRE(press(Button::dpad_right));
+    CHECK(fps() == akira::play::VideoFps::Fps30);
+}
+
+TEST(arisa_slider_draws_its_value_and_edits_the_route_shown)
+{
+    using provider::Button;
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    const auto bitrate = [&](akira::play::StreamProfile which) { return shots.pictureOptions().profile(which).bitrate(); };
+    const int local = bitrate(akira::play::StreamProfile::Local);
+    const int vpn = bitrate(akira::play::StreamProfile::Vpn);
+    CHECK(!shots.accentAt("picture.bitrate", 0.9F, 13.0F));
+    REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.97F));
+    REQUIRE(shots.settle(60));
+    CHECK(shots.localBitrate() > local);
+    CHECK(shots.accentAt("picture.bitrate", 0.9F, 13.0F));
+    const int raised = bitrate(akira::play::StreamProfile::Local);
+
+    REQUIRE(shots.slide("picture.route", 0.9F, 0.9F));
+    REQUIRE(shots.settle(60));
+    CHECK(shots.write("slider_other_route"));
+    REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.97F));
+    CHECK_EQ(bitrate(akira::play::StreamProfile::Local), raised);
+    CHECK(bitrate(akira::play::StreamProfile::Vpn) != vpn);
+}
+
+TEST(arisa_finger_changes_a_dock_choice_at_once)
+{
+    Shots shots;
+    REQUIRE(shots.start(shots.streamDock()));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 0)));
+    const auto fps = [&] {
+        return shots.pictureOptions().profile(akira::play::StreamProfile::Local).fps();
+    };
+    REQUIRE(fps() == akira::play::VideoFps::Fps60);
+    REQUIRE(shots.slide("stream-dock.fps", 0.25F, 0.25F));
+    CHECK(fps() == akira::play::VideoFps::Fps30);
 }
 
 TEST(arisa_finger_moves_a_slider_at_once)

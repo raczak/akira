@@ -1,4 +1,5 @@
 #include "play/ui/stream_dock.hpp"
+#include "settings/ui/pad_choice.hpp"
 #include "settings/ui/pad_slider.hpp"
 
 #include <arisa/async/awaitables.hpp>
@@ -403,16 +404,11 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
             })
                            .id(composition::ElementKey{ "stream-dock.resolution" }));
     }
-    const std::string fps30 = strings->text("akira/settings/fps_30");
-    const std::string fps60 = strings->text("akira/settings/fps_60");
-    rows.push_back(controls::Picker(strings->text("akira/settings/frame_rate"),
-        composition::Binding<VideoFps>([edit, which] { return edit->profile(which).fps(); },
-            [edit, which](VideoFps value) { edit->chooseFps(which, value); }),
-        [fps30, fps60] {
-            return composition::Element(components::Group(components::Text(fps30).tag(VideoFps::Fps30),
-                components::Text(fps60).tag(VideoFps::Fps60)));
-        })
-                       .picker_style(controls::PickerStyle::segmented())
+    rows.push_back(composition::Element(settings::ui::PadChoice(strings->text("akira/settings/frame_rate"),
+        { strings->text("akira/settings/fps_30"), strings->text("akira/settings/fps_60") },
+        composition::Binding<int>([edit, which] { return edit->profile(which).fps() == VideoFps::Fps60 ? 1 : 0; },
+            [edit, which](int index) { edit->chooseFps(which, index == 1 ? VideoFps::Fps60 : VideoFps::Fps30); }),
+        *strings))
                        .id(composition::ElementKey{ "stream-dock.fps" }));
     rows.push_back(bitrateRow(which, shown));
     std::vector<std::pair<int, std::string>> targets{ { 0, strings->text("akira/settings/upscale_off") } };
@@ -515,25 +511,21 @@ auto StreamDock::choice(const std::array<Value, Count>& options, auto&& title,
     -> composition::Element
 {
     StreamCommands* sink = commands;
-    composition::Binding<Value> picked([look, field] { return look.get().*field; },
-        [look, field, sink](Value value) {
+    composition::Binding<int> picked(
+        [look, field, options] {
+            const auto found = std::ranges::find(options, look.get().*field);
+            return found == options.end() ? 0 : static_cast<int>(found - options.begin());
+        },
+        [look, field, sink, options](int index) {
             DiagnosticsAppearance next = look.get();
-            next.*field = value;
+            next.*field = options[static_cast<std::size_t>(index)];
             look.set(next);
             sink->showDiagnostics(next);
         });
-    std::vector<std::pair<Value, std::string>> labels;
+    std::vector<std::string> labels;
     for (const Value option : options)
-        labels.emplace_back(option, strings->text(title(option)));
-    return controls::Picker(strings->text(key), std::move(picked),
-        [labels] {
-            std::vector<composition::Element> items;
-            for (const auto& [option, label] : labels)
-                items.push_back(components::Text(label).tag(option));
-            return composition::Element(components::Group(std::move(items)));
-        })
-        .picker_style(controls::PickerStyle::segmented())
-        .labels_hidden()
+        labels.push_back(strings->text(title(option)));
+    return composition::Element(settings::ui::PadChoice(strings->text(key), std::move(labels), std::move(picked), *strings))
         .id(composition::ElementKey{ std::string("stream-dock.") + key });
 }
 
