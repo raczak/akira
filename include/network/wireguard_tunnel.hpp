@@ -61,6 +61,10 @@ public:
 
     auto handle() noexcept -> WgTunnel& { return *held; }
 
+    /// Whether the session still has keys. The library wipes them after nine
+    /// minutes without a handshake and never asks for new ones.
+    auto alive() const noexcept -> bool { return wg_get_session_index(held) != 0; }
+
 private:
     explicit WireGuardTunnel(WgTunnel* opened) : held(opened) {}
 

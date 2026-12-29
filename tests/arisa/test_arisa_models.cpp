@@ -18,6 +18,9 @@
 #include "fake_account_desk.hpp"
 #include "fake_couch_table.hpp"
 #include "fake_strings.hpp"
+#include "fake_ui_dispatcher.hpp"
+#include "network/tunnel.hpp"
+#include "network/ui/tunnel_control.hpp"
 #include "log/ui/log_shelf.hpp"
 #include "play/ui/couch.hpp"
 
@@ -484,4 +487,103 @@ TEST(arisa_fake_consoles_fill_the_grid_as_paired_consoles)
     CHECK(cards[0].badge == akira::consoles::ConsoleEntry::Badge::Manual);
     CHECK(cards[1].badge == akira::consoles::ConsoleEntry::Badge::Auto);
     CHECK(shelf.view().get().nearby.empty());
+}
+
+namespace {
+
+class ScriptedTunnel final : public akira::network::Tunnel {
+public:
+    auto configured() const -> bool override { return true; }
+    auto connected() const -> bool override { return open && !dead; }
+    auto lost() const -> bool override { return open && dead; }
+    auto address() const -> std::string override { return "10.8.0.6"; }
+    auto lastError() const -> std::string override { return {}; }
+    auto connect() -> bool override
+    {
+        ++connects;
+        open = reachable;
+        dead = false;
+        return open;
+    }
+    void disconnect() override { open = false; }
+    void restartSearch() override { ++searches; }
+
+    bool open = false;
+    bool dead = false;
+    bool reachable = true;
+    int connects = 0;
+    int searches = 0;
+};
+
+struct TunnelBench {
+    void pass(std::chrono::seconds steps, bool busy = false)
+    {
+        for (auto step = std::chrono::seconds{0}; step < steps; ++step)
+        {
+            now += std::chrono::seconds{1};
+            wall += std::chrono::seconds{1};
+            control.tick(now, wall, busy);
+        }
+    }
+
+    tests::FakeUiDispatcher dispatcher;
+    ScriptedTunnel tunnel;
+    akira::network::ui::TunnelControl control{dispatcher, tunnel};
+    std::chrono::steady_clock::time_point now{std::chrono::hours{1}};
+    std::chrono::system_clock::time_point wall{std::chrono::hours{1}};
+};
+
+}
+
+TEST(tunnel_control_reopens_a_tunnel_that_lost_its_session)
+{
+    TunnelBench bench;
+    bench.pass(std::chrono::seconds{30});
+    CHECK(bench.tunnel.connects == 0);
+    bench.control.connect();
+    bench.pass(std::chrono::seconds{30});
+    CHECK(bench.tunnel.connects == 1);
+    bench.tunnel.dead = true;
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.tunnel.connects == 2);
+    CHECK(bench.tunnel.searches == 2);
+    CHECK(bench.control.view().get().connected);
+}
+
+TEST(tunnel_control_reopens_after_the_console_slept_but_not_while_playing)
+{
+    TunnelBench bench;
+    bench.control.connect();
+    bench.pass(std::chrono::seconds{3});
+    bench.wall += std::chrono::minutes{5};
+    bench.pass(std::chrono::seconds{5}, true);
+    CHECK(bench.tunnel.connects == 1);
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.tunnel.connects == 2);
+    bench.pass(std::chrono::seconds{60});
+    CHECK(bench.tunnel.connects == 2);
+}
+
+TEST(tunnel_control_shows_a_dead_tunnel_and_stops_retrying)
+{
+    TunnelBench bench;
+    bench.control.connect();
+    bench.pass(std::chrono::seconds{3});
+    bench.tunnel.dead = true;
+    bench.tunnel.reachable = false;
+    bench.pass(std::chrono::seconds{200});
+    CHECK(!bench.control.view().get().connected);
+    CHECK(bench.tunnel.connects == 7);
+}
+
+TEST(tunnel_control_leaves_a_tunnel_the_player_closed)
+{
+    TunnelBench bench;
+    bench.control.connect();
+    bench.pass(std::chrono::seconds{3});
+    bench.control.disconnect();
+    bench.wall += std::chrono::minutes{5};
+    bench.pass(std::chrono::seconds{30});
+    CHECK(bench.tunnel.connects == 1);
+    CHECK(!bench.control.view().get().connected);
 }

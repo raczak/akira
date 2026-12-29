@@ -298,6 +298,7 @@ class QuietTunnel final : public akira::network::Tunnel {
 public:
     auto configured() const -> bool override { return true; }
     auto connected() const -> bool override { return true; }
+    auto lost() const -> bool override { return false; }
     auto address() const -> std::string override { return "10.8.0.6"; }
     auto lastError() const -> std::string override { return {}; }
     auto connect() -> bool override { return true; }

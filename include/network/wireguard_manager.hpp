@@ -43,7 +43,10 @@ public:
     bool loadConfig();
     bool connect();
     void disconnect();
+    /// Whether the tunnel is open and still has a session.
     bool isConnected() const;
+    /// Whether the tunnel is open but its session died: only a new connect revives it.
+    bool isLost() const;
     std::string getTunnelIP() const;
     std::string getLastError() const;
     auto homeNetwork(const std::string& consoleAddress) -> libchiaking::consoles::HomeNetwork;
@@ -64,6 +67,7 @@ private:
     static auto readSecret(const std::string& path) -> std::optional<libchiaking::SecretString>;
     static auto terminated(std::string_view value) -> libchiaking::SecretString;
     static std::optional<uint16_t> uint16Of(std::string_view text);
+    void close();
     auto routesFor(const std::string& consoleAddress) const -> std::vector<RoutingNetworkProvider::Prefix>;
 
     play::ChiakiCore& core;
@@ -73,6 +77,7 @@ private:
     bool connecting = false;
     bool abandoned = false;
     std::atomic<bool> connected{false};
+    mutable std::atomic<bool> lost{false};
     std::string lastError;
     std::string tunnelIP;
     std::vector<RoutingNetworkProvider::Prefix> allowedIps;

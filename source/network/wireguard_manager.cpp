@@ -276,7 +276,7 @@ bool WireGuardManager::connect() {
         std::lock_guard<std::mutex> lock(mutex);
         log::info("WG: lock acquired");
 
-        if (connected) {
+        if (connected && tunnel && tunnel->alive()) {
             log::info("WG: already connected");
             return true;
         }
@@ -298,6 +298,7 @@ bool WireGuardManager::connect() {
         connecting = true;
         abandoned = false;
     }
+    close();
 
     std::string failure;
     std::shared_ptr<TunnelStack> opened;
@@ -353,20 +354,43 @@ bool WireGuardManager::connect() {
 }
 
 void WireGuardManager::disconnect() {
-    std::lock_guard<std::mutex> lock(mutex);
-    if (connecting)
-        abandoned = true;
-
-    if (stack) {
-        stack->stop();
-        stack.reset();
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (connecting)
+            abandoned = true;
     }
-    tunnel.reset();
-    connected = false;
+    close();
+}
+
+void WireGuardManager::close() {
+    std::shared_ptr<TunnelStack> stopping;
+    std::optional<WireGuardTunnel> closing;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        stopping = std::move(stack);
+        stack.reset();
+        if (tunnel)
+            closing.emplace(std::move(*tunnel));
+        tunnel.reset();
+        connected = false;
+        lost = false;
+    }
+    // Closing waits for the library's threads, which can be mid-handshake:
+    // done unlocked so nobody asking for the state waits with it.
+    if (stopping)
+        stopping->stop();
+    stopping.reset();
 }
 
 bool WireGuardManager::isConnected() const {
-    return connected;
+    return connected && !isLost();
+}
+
+bool WireGuardManager::isLost() const {
+    // Asked on every frame, so it never waits for a connect or a disconnect.
+    if (const std::unique_lock<std::mutex> lock(mutex, std::try_to_lock); lock)
+        lost = connected && tunnel && !tunnel->alive();
+    return lost;
 }
 
 std::string WireGuardManager::getTunnelIP() const {

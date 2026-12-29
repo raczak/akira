@@ -11,6 +11,7 @@ public:
 
     auto configured() const -> bool override;
     auto connected() const -> bool override;
+    auto lost() const -> bool override;
     auto address() const -> std::string override;
     auto lastError() const -> std::string override;
     auto connect() -> bool override;

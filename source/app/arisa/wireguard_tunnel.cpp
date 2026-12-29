@@ -20,6 +20,11 @@ auto WireGuardTunnel::connected() const -> bool
     return services.wireGuard.isConnected();
 }
 
+auto WireGuardTunnel::lost() const -> bool
+{
+    return services.wireGuard.isLost();
+}
+
 auto WireGuardTunnel::address() const -> std::string
 {
     return services.wireGuard.getTunnelIP();

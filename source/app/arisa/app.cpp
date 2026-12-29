@@ -370,6 +370,8 @@ bool App::frame()
     if (trophyModel)
         trophyModel->tick(now);
     model.tick(now);
+    if (tunnelControl)
+        tunnelControl->tick(now, std::chrono::system_clock::now(), model.view().get().phase != ShellModel::Phase::Home);
     return quitting || model.view().get().exitConfirmed || !appletMainLoop();
 }
 
