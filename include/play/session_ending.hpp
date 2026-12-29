@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include <libchiaking/play_types.hpp>
 
 namespace akira::play {
@@ -13,6 +15,7 @@ public:
         bool duringConnect = false;
         bool consoleAwake = false;
         bool primaryPs4 = false;
+        bool waking = false;
     };
 
     SessionEnding(libchiaking::play::Outcome outcome, Situation situation);
@@ -23,6 +26,7 @@ public:
     const char* reasonKey() const;
     const char* failureKey() const;
     const char* connectFailureKey() const;
+    std::string explained(std::string text) const;
 
 private:
     bool stopped() const;

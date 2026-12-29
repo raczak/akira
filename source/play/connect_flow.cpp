@@ -55,13 +55,91 @@ void ConnectFlow::follow(libchiaking::play::ConnectStep step, bool reconnecting)
         current = reported;
 }
 
-void ConnectFlow::restart()
+ConnectFlow::Notice ConnectFlow::noticeOf(const libchiaking::play::ConnectProgress& progress)
 {
+    using libchiaking::play::ConsoleQuit;
+    using libchiaking::play::EndReason;
+    if (!progress.wait)
+        return Notice::None;
+    if (const auto& before = progress.previous_failure) {
+        if (before->offline)
+            return Notice::Offline;
+        if (before->cause == EndReason::Cause::session_request_in_use || before->console_quit == ConsoleQuit::Reason::console_in_use)
+            return Notice::Busy;
+        // An answer that says no comes from a console that is on.
+        if (before->cause == EndReason::Cause::session_request_refused)
+            return Notice::NotAccepting;
+    }
+    return progress.step == libchiaking::play::ConnectStep::waking_console ? Notice::Waking : Notice::Unanswered;
+}
+
+void ConnectFlow::follow(const libchiaking::play::ConnectProgress& progress, Clock::time_point now)
+{
+    {
+        std::lock_guard<std::mutex> lock(stepMutex);
+        if (const Notice heard = noticeOf(progress); heard != Notice::None) {
+            if (waitingFor == Notice::None)
+                waitingSince = now;
+            waitingFor = heard;
+            current = static_cast<int>(ConnectionStage::Waking);
+            return;
+        }
+        // The tries made while waiting stay behind the notice until one gets through.
+        if (waitingFor != Notice::None && stageOf(progress.step) < ConnectionStage::Tuning)
+            return;
+        waitingFor = Notice::None;
+    }
+    follow(progress.step, progress.reconnecting);
+}
+
+ConnectFlow::Notice ConnectFlow::notice() const
+{
+    std::lock_guard<std::mutex> lock(stepMutex);
+    return waitingFor;
+}
+
+const char* ConnectFlow::noticeKey(Notice notice)
+{
+    switch (notice) {
+        case Notice::Waking: return "akira/connection/stage_waking";
+        case Notice::NotAccepting: return "akira/connection/wait_not_accepting";
+        case Notice::Busy: return "akira/connection/wait_busy";
+        case Notice::Offline: return "akira/connection/wait_offline";
+        case Notice::Unanswered:
+        case Notice::None: break;
+    }
+    return "akira/connection/wait_unanswered";
+}
+
+const char* ConnectFlow::detailKey(Notice notice)
+{
+    switch (notice) {
+        case Notice::Waking: return "akira/connection/wait_waking_detail";
+        case Notice::NotAccepting: return "akira/connection/wait_not_accepting_detail";
+        case Notice::Busy: return "akira/connection/wait_busy_detail";
+        case Notice::Offline: return "akira/connection/wait_offline_detail";
+        case Notice::Unanswered:
+        case Notice::None: break;
+    }
+    return "akira/connection/wait_unanswered_detail";
+}
+
+void ConnectFlow::restart(std::chrono::seconds chosen)
+{
+    {
+        std::lock_guard<std::mutex> lock(stepMutex);
+        waitingFor = Notice::None;
+        patience = chosen;
+    }
     current = static_cast<int>(ConnectionStage::Idle);
 }
 
 void ConnectFlow::connected()
 {
+    {
+        std::lock_guard<std::mutex> lock(stepMutex);
+        waitingFor = Notice::None;
+    }
     current = static_cast<int>(ConnectionStage::Connected);
 }
 
@@ -83,7 +161,7 @@ void ConnectFlow::step(int index, int total, const std::string& label)
     stepLabel = label;
 }
 
-ConnectFlow::Ring ConnectFlow::ring() const
+ConnectFlow::Ring ConnectFlow::ring(Clock::time_point now) const
 {
     if (stepped.load()) {
         Ring shown{.labelKey = "akira/connection/stage_connecting", .index = stepIndex.load(), .total = stepTotal.load()};
@@ -93,6 +171,14 @@ ConnectFlow::Ring ConnectFlow::ring() const
     }
 
     const ConnectionStage known = stage();
+    std::lock_guard<std::mutex> lock(stepMutex);
+    if (waitingFor != Notice::None)
+        return Ring{.labelKey = noticeKey(waitingFor),
+                    .index = 1,
+                    .total = stageCount,
+                    .detailKey = detailKey(waitingFor),
+                    .waited = static_cast<int>(std::chrono::duration_cast<std::chrono::seconds>(now - waitingSince).count()),
+                    .patience = static_cast<int>(patience.count())};
     return Ring{.labelKey = labelKey(known),
                 .index = std::clamp(static_cast<int>(known), 1, stageCount),
                 .total = stageCount};

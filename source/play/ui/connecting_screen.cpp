@@ -2,6 +2,7 @@
 
 #include <arisa/async/awaitables.hpp>
 #include <arisa/components/button.hpp>
+#include <arisa/components/button_border_shape.hpp>
 #include <arisa/components/environment.hpp>
 #include <arisa/components/geometry_reader.hpp>
 #include <arisa/components/glass_panel.hpp>
@@ -19,6 +20,7 @@
 #include <arisa/components/vstack.hpp>
 #include <arisa/components/zstack.hpp>
 #include <arisa/theme/colour_value.hpp>
+#include <arisa/theme/glass.hpp>
 #include <arisa/theme/shape.hpp>
 #include <arisa/theme/space.hpp>
 #include <arisa/theme/typography.hpp>
@@ -55,11 +57,17 @@ auto ConnectingScreen::progressOf(const ConnectFlow::Ring& ring, std::string con
     -> Progress
 {
     const int steps = std::max(ring.total, 1);
+    std::string waited;
+    if (ring.detailKey)
+        waited = ring.waited < ring.patience ? strings.format("akira/connection/waited_of", ring.waited, ring.patience)
+                                             : strings.format("akira/connection/waited", ring.waited);
     return Progress{
         .console = std::move(console),
         .status = ring.label.empty() && ring.labelKey ? strings.text(ring.labelKey) : ring.label,
         .step = std::clamp(ring.index, 1, steps),
         .steps = steps,
+        .activity = std::move(waited),
+        .details = ring.detailKey ? strings.text(ring.detailKey) : std::string(),
     };
 }
 
@@ -156,6 +164,8 @@ auto ConnectingScreen::cancelButton(float scale) const -> composition::Element
     auto cancel = [commands = commands] { commands->cancel(); };
     return components::Button(components::ButtonRole::cancel, cancel,
         components::Text(strings->text("akira/common/cancel")).font(theme::Font::system(cancelSize * scale)))
+        .button_style(components::ButtonStyle::glass(theme::Glass::regular()))
+        .button_border_shape(components::ButtonBorderShape::capsule())
         .id(composition::ElementKey{ "connecting.cancel" });
 }
 
@@ -309,8 +319,8 @@ auto ConnectingScreen::body(composition::Context& context) const -> composition:
             progress.stages ? stagesShown() : logShown(),
             composition::Element(components::Group()).frame({ .height = 32.0F }),
             components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel, cancel)
-                .button_style(components::ButtonStyle::plain())
-                .foreground_style(theme::ColourValue(theme::ColourRole::label).opacity(0.78F))
+                .button_style(components::ButtonStyle::glass(theme::Glass::regular()))
+                .button_border_shape(components::ButtonBorderShape::capsule())
                 .id(composition::ElementKey{ "connecting.cancel" }))
             .padding(theme::Insets::symmetric(theme::Space{ 56.0F }, theme::Space{ 42.0F }))
             .frame({ .min_width = cardWidth })

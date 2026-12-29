@@ -398,6 +398,10 @@ public:
     std::optional<float> uiScale;
     std::optional<arisa::theme::DynamicTypeSize> typeSize;
 
+    auto connectingOf(const akira::play::ConnectFlow::Ring& ring) -> akira::play::ui::ConnectingScreen::Progress
+    {
+        return akira::play::ui::ConnectingScreen::progressOf(ring, "Living room", *strings);
+    }
     auto shell() -> composition::Element { return ShellScreen(model, notices, parts, *strings); }
 
     auto consoleCard(const akira::consoles::ui::ConsoleShelf::Card& card,
@@ -1307,6 +1311,36 @@ TEST(arisa_shot_connecting)
         .console = "Living room", .status = "Requesting the session", .step = 3, .steps = 6 });
     REQUIRE(shots.start(shots.shell()));
     CHECK(shots.write("connecting"));
+}
+
+TEST(arisa_shot_connecting_waits)
+{
+    using libchiaking::play::ConnectProgress;
+    using libchiaking::play::ConnectStep;
+    using libchiaking::play::EndReason;
+    using std::chrono::seconds;
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.connecting("Living room");
+    REQUIRE(shots.start(shots.shell()));
+    const auto began = akira::play::ConnectFlow::Clock::now();
+    const auto show = [&](EndReason::Cause cause, const char* name) {
+        akira::play::ConnectFlow flow;
+        flow.restart(seconds(60));
+        ConnectProgress progress{ .step = ConnectStep::waking_console };
+        progress.wait = libchiaking::progress::Wait{ libchiaking::progress::WaitReason::console_waking, seconds(2) };
+        progress.previous_failure = libchiaking::play::AttemptFailure{ .cause = cause };
+        flow.follow(progress, began);
+        shots.model.stage(shots.connectingOf(flow.ring(began + seconds(18))));
+        REQUIRE(shots.settle(60));
+        CHECK(shots.cutOff().empty());
+        CHECK(shots.write(name));
+        CHECK(shots.shows("connecting.activity"));
+        CHECK(shots.shows("connecting.details"));
+    };
+    show(EndReason::Cause::session_request_timeout, "connecting_waking");
+    show(EndReason::Cause::session_request_refused, "connecting_not_accepting");
 }
 
 TEST(arisa_shot_session_ended_alerts)

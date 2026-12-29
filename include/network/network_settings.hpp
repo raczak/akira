@@ -16,7 +16,7 @@ namespace akira::network {
 class NetworkSettings final : public settings::Section {
 public:
     static constexpr int minimumWakingWait = 30;
-    static constexpr int maximumWakingWait = 120;
+    static constexpr int maximumWakingWait = 180;
     static constexpr int defaultWakingWait = 60;
 
     using DnsListener = std::function<void(const std::vector<libchiaking::platform::IpAddress>&)>;

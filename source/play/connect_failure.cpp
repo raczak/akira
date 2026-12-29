@@ -50,6 +50,7 @@ const char* ConnectFailure::forOutcome(const libchiaking::play::Outcome& outcome
         case EndReason::Cause::control_network_failure:
         case EndReason::Cause::control_timeout:
         case EndReason::Cause::route_failed: return "akira/connection/fail_unreachable";
+        case EndReason::Cause::session_request_refused: return "akira/connection/fail_not_accepting";
         case EndReason::Cause::session_request_version_mismatch: return "akira/connection/fail_version";
         case EndReason::Cause::pairing_rejected: return "akira/connection/fail_regist";
         case EndReason::Cause::pipeline_failed: return "akira/connection/fail_stream";

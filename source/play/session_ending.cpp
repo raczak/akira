@@ -1,8 +1,10 @@
 #include "play/session_ending.hpp"
 
+#include <string_view>
 #include <utility>
 
 #include "play/connect_failure.hpp"
+#include "util/text_format.hpp"
 
 namespace akira::play {
 
@@ -46,7 +48,20 @@ const char* SessionEnding::failureKey() const
 
 const char* SessionEnding::connectFailureKey() const
 {
-    return rejectedWhileAwake() ? "akira/connection/fail_rp_disabled" : routed(ConnectFailure::forOutcome(outcome));
+    if (rejectedWhileAwake())
+        return "akira/connection/fail_not_accepting";
+    const char* key = ConnectFailure::forOutcome(outcome);
+    if (situation.waking && std::string_view(key) == "akira/connection/fail_unreachable")
+        return "akira/connection/fail_still_waking";
+    return routed(key);
+}
+
+std::string SessionEnding::explained(std::string text) const
+{
+    const EndReason* why = outcome.reason();
+    if (!why || why->console_reason() == 0)
+        return text;
+    return text + akira::text::format(" (0x{:08X})", why->console_reason());
 }
 
 bool SessionEnding::stopped() const

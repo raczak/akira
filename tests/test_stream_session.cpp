@@ -69,14 +69,24 @@ TEST(session_ending_names_the_reason)
     CHECK_EQ(std::string(cause.reasonKey()), std::string("akira/connection/fail_unreachable"));
 }
 
-TEST(session_ending_reads_an_awake_refusal_as_remote_play_off)
+TEST(session_ending_does_not_claim_remote_play_is_off_after_a_refusal)
 {
     SessionEnding awake(quitWith(ConsoleQuit::Reason::session_request_unknown),
                         SessionEnding::Situation{.consoleAwake = true});
-    CHECK_EQ(std::string(awake.connectFailureKey()), std::string("akira/connection/fail_rp_disabled"));
+    CHECK_EQ(std::string(awake.connectFailureKey()), std::string("akira/connection/fail_not_accepting"));
 
     SessionEnding asleep(quitWith(ConsoleQuit::Reason::session_request_unknown), SessionEnding::Situation{});
     CHECK_EQ(std::string(asleep.connectFailureKey()), std::string("akira/connection/fail_generic"));
+}
+
+TEST(session_ending_says_when_the_console_was_still_waking)
+{
+    const Outcome silent = Outcome::not_started(EndReason::Cause::session_request_timeout);
+    SessionEnding waking(silent, SessionEnding::Situation{.duringConnect = true, .waking = true});
+    CHECK_EQ(std::string(waking.connectFailureKey()), std::string("akira/connection/fail_still_waking"));
+    CHECK_EQ(waking.explained("Text"), std::string("Text"));
+    SessionEnding awake(silent, SessionEnding::Situation{.duringConnect = true});
+    CHECK_EQ(std::string(awake.connectFailureKey()), std::string("akira/connection/fail_unreachable"));
 }
 
 TEST(session_ending_points_a_primary_ps4_rejection_at_the_psn_setting)

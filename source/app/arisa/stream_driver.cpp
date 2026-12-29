@@ -409,7 +409,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
         controls.enablePlayers(true);
         couch.table->attach(connection, target.isPS5());
     }
-    flow.restart();
+    flow.restart(std::chrono::seconds(services.networkSettings.wakingWaitSeconds()));
     model.connecting(target.getHostName());
 }
 
@@ -784,7 +784,11 @@ void StreamDriver::fail(const std::string& text, bool offerReconnect)
 void StreamDriver::onConnectProgress(const libchiaking::play::ConnectProgress& progress)
 {
     log::info("[ARISA] connect progress: step {} attempt {}", static_cast<int>(progress.step), progress.attempt);
-    flow.follow(progress.step, progress.reconnecting);
+    if (progress.wait && progress.previous_failure)
+        log::info("[ARISA] waiting before the next attempt: cause {} console quit {}",
+            progress.previous_failure->cause ? static_cast<int>(*progress.previous_failure->cause) : -1,
+            progress.previous_failure->console_quit ? static_cast<int>(*progress.previous_failure->console_quit) : -1);
+    flow.follow(progress);
 }
 
 auto StreamDriver::failureKey(play::StreamLauncher::Failure failure) -> const char*
@@ -821,8 +825,10 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
         .duringConnect = video != Video::shown,
         .consoleAwake = host && host->isAwake(),
         .primaryPs4 = host && host->facts().primaryPs4,
+        .waking = flow.notice() == play::ConnectFlow::Notice::Waking,
     });
     const std::string reason = services.strings.text(ending.reasonKey());
+    const std::string failure = ending.explained(services.strings.text(ending.connectFailureKey()));
     if (ending.verdict() == play::SessionEnding::Verdict::Reconnect)
     {
         log::info("[ARISA] the first login PIN was entered; reconnecting once");
@@ -847,8 +853,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
             break;
     }
     fail(ending.duringConnect()
-            ? services.strings.format("akira/connection/connect_failed_title",
-                  services.strings.text(ending.connectFailureKey()))
+            ? services.strings.format("akira/connection/connect_failed_title", failure)
             : services.strings.format("akira/stream/session_ended", reason),
         false);
 }

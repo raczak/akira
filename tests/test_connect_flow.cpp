@@ -31,6 +31,51 @@ TEST(connect_flow_says_the_console_is_waking_after_a_first_attempt)
     CHECK(flow.stage() == ConnectionStage::Linking);
 }
 
+TEST(connect_flow_names_what_it_waits_for_until_a_try_gets_through)
+{
+    using libchiaking::play::AttemptFailure;
+    using libchiaking::play::ConnectProgress;
+    using libchiaking::play::EndReason;
+    using libchiaking::progress::Wait;
+    using libchiaking::progress::WaitReason;
+    using std::chrono::seconds;
+    using Notice = ConnectFlow::Notice;
+    const auto began = ConnectFlow::Clock::time_point{} + seconds(100);
+    const auto waiting = [](ConnectStep step, EndReason::Cause cause) {
+        ConnectProgress progress{.step = step};
+        progress.wait = Wait{step == ConnectStep::waking_console ? WaitReason::console_waking : WaitReason::connection_retry, seconds(2)};
+        progress.previous_failure = AttemptFailure{.cause = cause};
+        return progress;
+    };
+    ConnectFlow flow;
+    flow.restart(seconds(60));
+    flow.follow(ConnectProgress{.step = ConnectStep::requesting_session}, began);
+    CHECK(flow.stage() == ConnectionStage::Authenticating);
+
+    flow.follow(waiting(ConnectStep::waking_console, EndReason::Cause::session_request_timeout), began);
+    ConnectFlow::Ring ring = flow.ring(began + seconds(12));
+    CHECK_EQ(std::string(ring.labelKey), std::string("akira/connection/stage_waking"));
+    CHECK_EQ(ring.waited, 12);
+    CHECK_EQ(ring.patience, 60);
+
+    flow.follow(ConnectProgress{.step = ConnectStep::requesting_session, .attempt = 2}, began + seconds(20));
+    CHECK(flow.notice() == Notice::Waking);
+    flow.follow(waiting(ConnectStep::waking_console, EndReason::Cause::session_request_refused), began + seconds(22));
+    ring = flow.ring(began + seconds(25));
+    CHECK_EQ(std::string(ring.labelKey), std::string("akira/connection/wait_not_accepting"));
+    CHECK_EQ(ring.waited, 25);
+
+    flow.follow(waiting(ConnectStep::finding_console, EndReason::Cause::session_request_in_use), began + seconds(26));
+    CHECK(flow.notice() == Notice::Busy);
+    flow.follow(waiting(ConnectStep::finding_console, EndReason::Cause::session_request_timeout), began + seconds(28));
+    CHECK(flow.notice() == Notice::Unanswered);
+
+    flow.follow(ConnectProgress{.step = ConnectStep::measuring_connection}, began + seconds(30));
+    CHECK(flow.notice() == Notice::None);
+    CHECK(flow.stage() == ConnectionStage::Tuning);
+    CHECK(flow.ring(began + seconds(31)).detailKey == nullptr);
+}
+
 TEST(connect_flow_follows_core_steps)
 {
     ConnectFlow flow;
