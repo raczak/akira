@@ -81,11 +81,10 @@ auto AddConsoleSheet::body(composition::Context& context) const -> composition::
                            .id(composition::ElementKey{ "add-console.failure" }));
     rows.push_back(pane(view, adding, typed, generation));
     rows.push_back(components::Button(strings->text("akira/common/back"), back)
-                       .button_style(components::ButtonStyle::plain())
-                       .foreground_style(theme::ColourRole::secondary_label)
+                       .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
                        .id(composition::ElementKey{ "add-console.back" }));
     return components::VStack(components::VStackOptions{ .spacing = theme::Space{ spacing } }, std::move(rows))
-        .padding(theme::Space{ 28.0F })
+        .padding(theme::Insets::symmetric(theme::Space{ 28.0F }, theme::Space{ 8.0F }))
         .frame({ .width = width + 56.0F })
         .on_exit_command(strings->text("akira/common/back"), back)
         .id(composition::ElementKey{ "add-console" });
@@ -167,17 +166,23 @@ auto AddConsoleSheet::scanPanel(const ConsoleShelf::Scan& scan, bool found) cons
     status.push_back(components::Spacer());
     std::vector<composition::Element> rows;
     rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::Space{ 10.0F } }, std::move(status)));
+    // Side by side: stacked, they push the way back off a handheld screen.
+    std::vector<composition::Element> networks;
     if (!scan.address.empty())
-        rows.push_back(ranges(strings->text("akira/add_host/local_address"), scan.address));
+        networks.push_back(ranges(strings->text("akira/add_host/local_address"), scan.address));
     if (!scan.broadcast.empty())
-        rows.push_back(ranges(strings->text("akira/add_host/broadcast"), scan.broadcast));
+        networks.push_back(ranges(strings->text("akira/add_host/broadcast"), scan.broadcast));
     if (!scan.unicast.empty())
     {
         std::string joined;
         for (const std::string& range : scan.unicast)
             joined += (joined.empty() ? "" : "\n") + range;
-        rows.push_back(ranges(strings->text("akira/add_host/unicast"), std::move(joined)));
+        networks.push_back(ranges(strings->text("akira/add_host/unicast"), std::move(joined)));
     }
+    if (!networks.empty())
+        rows.push_back(components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::top,
+                                              .spacing = theme::Space{ 24.0F } },
+            std::move(networks)));
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ 12.0F } },
         std::move(rows))

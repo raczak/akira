@@ -21,13 +21,13 @@ public:
     static constexpr ::arisa::composition::StateKey<bool> ps5{ "add-console-ps5", true };
     static constexpr float width = 480.0F;
     static constexpr float titleSize = 28.0F;
-    static constexpr float spacing = 18.0F;
+    static constexpr float spacing = 14.0F;
     static constexpr float panelPadding = 18.0F;
     static constexpr float rowPadding = 16.0F;
     static constexpr float rowRadius = 20.0F;
     static constexpr float artHeight = 64.0F;
     static constexpr float artWidth = 44.0F;
-    static constexpr float listHeight = 330.0F;
+    static constexpr float listHeight = 200.0F;
 
     AddConsoleSheet(ConsoleShelf& shelf, ConsoleCommands& commands, const app::Strings& strings);
 

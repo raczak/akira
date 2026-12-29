@@ -730,6 +730,39 @@ public:
         return 0.0F;
     }
 
+    /// The buttons drawn past the edge of the screen, where nothing scrolls them back.
+    auto cutOff() -> std::vector<std::string>
+    {
+        constexpr float slack = 0.5F;
+        const runtime::Introspection& look = application->introspection();
+        const auto screen = look.viewport();
+        std::vector<std::string> found;
+        for (const runtime::Introspection::NodeRecord& record : look.nodes())
+        {
+            const auto& box = record.bounds;
+            if (record.name != "Button" || box.width <= 0.0F || scrolled(record.id))
+                continue;
+            if (box.x < -slack || box.y < -slack || box.x + box.width > screen.width + slack
+                || box.y + box.height > screen.height + slack)
+                found.push_back(std::format("{} at {:.0f},{:.0f} {:.0f}x{:.0f}", record.key, box.x, box.y, box.width, box.height));
+        }
+        return found;
+    }
+
+    auto scrolled(composition::NodeId id) -> bool
+    {
+        for (std::optional<composition::NodeId> at = id; at;)
+        {
+            const auto record = application->introspection().node(*at);
+            if (!record)
+                return false;
+            if (record->name == "ScrollView")
+                return true;
+            at = record->parent;
+        }
+        return false;
+    }
+
     auto spills(std::string_view scope) -> std::vector<std::string>
     {
         constexpr float slack = 0.5F;
@@ -1133,7 +1166,9 @@ TEST(arisa_shot_add_console)
     office.remotePlayDisabled = true;
     ConsoleFacts study = Shots::facts("Study", true, false, false);
     study.address = "192.168.20.44";
-    shots.showConsoles({ Shots::facts("Living room", true, true, false), Shots::facts("Bedroom", false, true, true), study,
+    ConsoleFacts loft = Shots::facts("Loft", true, false, false);
+    loft.address = "192.168.20.60";
+    shots.showConsoles({ loft, Shots::facts("Living room", true, true, false), Shots::facts("Bedroom", false, true, true), study,
         attic, cabin, office });
     shots.shelf.offerAccount(true);
     shots.shelf.openAdd(true);
@@ -1143,19 +1178,27 @@ TEST(arisa_shot_add_console)
     CHECK(shots.shows("add-console.nearby.Study"));
     CHECK(shots.shows("add-console.nearby.Attic"));
     CHECK(!shots.shows("Study.primary"));
+    CHECK(shots.cutOff().empty());
+    CHECK(shots.heightOf("add-console") <= 512.0F);
     CHECK(shots.write("add_console"));
     shots.shelf.chooseMode(ConsoleShelf::AddMode::Manual);
     REQUIRE(shots.settle());
     CHECK(shots.shows("add-console.address"));
+    CHECK(shots.cutOff().empty());
+    CHECK(shots.heightOf("add-console") <= 512.0F);
     CHECK(shots.write("add_console_manual"));
     shots.shelf.chooseMode(ConsoleShelf::AddMode::PlayStation);
     shots.shelf.lookup(ConsoleShelf::Lookup::Ready);
     REQUIRE(shots.settle());
     CHECK(shots.shows("add-console.account.Cabin PS5"));
+    CHECK(shots.cutOff().empty());
+    CHECK(shots.heightOf("add-console") <= 512.0F);
     CHECK(shots.write("add_console_playstation"));
     shots.shelf.lookup(ConsoleShelf::Lookup::Failed);
     REQUIRE(shots.settle());
     CHECK(shots.shows("add-console.account-retry"));
+    CHECK(shots.cutOff().empty());
+    CHECK(shots.heightOf("add-console") <= 512.0F);
     CHECK(shots.write("add_console_playstation_failed"));
 }
 
@@ -1507,6 +1550,8 @@ TEST(arisa_shot_stream_dock)
     REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
     CHECK(shots.write("stream_dock_controls"));
     REQUIRE(shots.press("stream-dock.mapping-open"));
+    CHECK(shots.heightOf("stream-dock.mapping") <= 556.0F);
+    CHECK(shots.shows("stream-dock.mapping-back"));
     CHECK(shots.write("stream_dock_mapping"));
     REQUIRE(shots.press("stream-dock.mapping-back"));
     REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 2)));
@@ -1696,6 +1741,31 @@ TEST(arisa_shot_onboarding)
     shots.accountModel().createLegacy("bad", "");
     REQUIRE(shots.settle());
     CHECK(shots.write("onboarding_legacy"));
+}
+
+TEST(arisa_pad_reaches_every_account_token_action)
+{
+    using provider::Button;
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(0));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
+    const auto inRow = [&] {
+        return shots.focusedWithin("account.reveal") || shots.focusedWithin("account.refresh") || shots.focusedWithin("account.clear");
+    };
+    for (int step = 0; step < 30 && !inRow(); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
+    CHECK(inRow());
+    for (int step = 0; step < 2 && !shots.focusedWithin("account.reveal"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ Button::dpad_left }));
+    CHECK(shots.focusedWithin("account.reveal"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
+    CHECK(shots.focusedWithin("account.refresh"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
+    CHECK(shots.focusedWithin("account.clear"));
 }
 
 TEST(arisa_shot_settings_account_dialogs)

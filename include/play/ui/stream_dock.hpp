@@ -48,7 +48,7 @@ public:
     static constexpr float dockGap = 14.0F;
     static constexpr float dockBottom = 22.0F;
     static constexpr float tileRadius = 12.0F;
-    static constexpr float mappingHeight = 520.0F;
+    static constexpr float mappingHeight = 430.0F;
     static constexpr ::arisa::provider::Buttons passedButtons{ ::arisa::provider::Button::a, ::arisa::provider::Button::b,
         ::arisa::provider::Button::x, ::arisa::provider::Button::y, ::arisa::provider::Button::dpad_up,
         ::arisa::provider::Button::dpad_down, ::arisa::provider::Button::dpad_left, ::arisa::provider::Button::dpad_right };
