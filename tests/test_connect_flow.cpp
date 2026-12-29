@@ -21,6 +21,16 @@ TEST(connect_flow_stages_only_move_forward)
     CHECK(flow.stage() == ConnectionStage::Tuning);
 }
 
+TEST(connect_flow_says_the_console_is_waking_after_a_first_attempt)
+{
+    ConnectFlow flow;
+    flow.follow(ConnectStep::opening_control, false);
+    flow.follow(ConnectStep::waking_console, false);
+    CHECK(flow.stage() == ConnectionStage::Waking);
+    flow.follow(ConnectStep::reaching_console, false);
+    CHECK(flow.stage() == ConnectionStage::Linking);
+}
+
 TEST(connect_flow_follows_core_steps)
 {
     ConnectFlow flow;

@@ -1,4 +1,5 @@
 #include "consoles/ui/console_editor.hpp"
+#include "app/arisa/touch_row.hpp"
 
 #include <arisa/components/button.hpp>
 #include <arisa/components/environment.hpp>
@@ -163,6 +164,7 @@ auto ConsoleEditor::body(composition::Context& context) const -> composition::El
             components::Text(editing.name).font(theme::Font::callout).foreground_style(theme::ColourRole::secondary_label)),
         structure::Form(std::move(sections))
             .form_style(structure::FormStyle::cards())
+            .default_min_list_row_height(app::arisa::touchRow)
             .scroll_content_background(composition::Visibility::hidden),
         components::HStack(components::HStackOptions{ .spacing = theme::space::md }, std::move(buttons)))
         .padding(theme::Space{ 24.0F })

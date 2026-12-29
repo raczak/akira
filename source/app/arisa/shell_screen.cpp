@@ -6,6 +6,7 @@
 #include <arisa/components/button_border_shape.hpp>
 #include <arisa/components/button_role.hpp>
 #include <arisa/components/button_style.hpp>
+#include <arisa/components/control_size.hpp>
 #include <arisa/components/environment.hpp>
 #include <arisa/components/open_url_action.hpp>
 #include <arisa/components/glass_panel.hpp>
@@ -112,7 +113,8 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
                                              .overlay(settings, composition::OverlayLayer::sheet, std::move(panel))
                                              .overlay(connecting, composition::OverlayLayer::sheet, std::move(loading))
                                              .overlay(onboarding, composition::OverlayLayer::sheet, std::move(flow)),
-        context);
+        context)
+                                     .control_size(components::ControlSize::large);
     if (parts->art)
         return std::move(shown).async_image_url_session(parts->art->session());
     return shown;

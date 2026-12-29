@@ -39,6 +39,7 @@
 #include "accounts/ui/account_section.hpp"
 #include "app/arisa/about_page.hpp"
 #include "app/arisa/build_info_page.hpp"
+#include "app/arisa/touch_row.hpp"
 #include "app/version.hpp"
 #include "log/ui/log_browser.hpp"
 #include "network/ui/nat_section.hpp"
@@ -366,6 +367,7 @@ auto SettingsScreen::body(composition::Context& context) const -> composition::E
     }
     columns.push_back(std::move(body)
                 .form_style(structure::FormStyle::cards())
+                .default_min_list_row_height(app::arisa::touchRow)
                 .toggle_style(controls::ToggleStyle::automatic())
                 .scroll_content_background(composition::Visibility::hidden)
                 .padding(theme::Edge::top, theme::Space{ 6.0F })

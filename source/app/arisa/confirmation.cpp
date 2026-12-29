@@ -3,6 +3,7 @@
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_role.hpp>
 #include <arisa/components/button_style.hpp>
+#include <arisa/components/control_size.hpp>
 #include <arisa/components/hstack.hpp>
 #include <arisa/components/image.hpp>
 #include <arisa/components/panel_radius.hpp>
@@ -63,7 +64,9 @@ auto Confirmation::button(const Choice& choice) const -> composition::Element
         made = std::move(made).disabled(true);
     if (scope && choice.emphasis == Emphasis::Prominent)
         made = std::move(made).prefers_default_focus(*scope);
-    return std::move(made).id(composition::ElementKey{ choice.key });
+    return std::move(made)
+        .control_size(components::ControlSize::extra_large)
+        .id(composition::ElementKey{ choice.key });
 }
 
 auto Confirmation::card(std::string key) const -> composition::Element

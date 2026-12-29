@@ -250,13 +250,16 @@ auto ConsoleGrid::dialogs(composition::Element screen, const ConsoleShelf::View&
                     components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel,
                         [commands, name] { commands->cancelRegistration(name); }));
             })
-        .confirmation_dialog(title, asked(ConsoleShelf::Ask::Delete), composition::Visibility::visible,
+        .alert(title, asked(ConsoleShelf::Ask::Delete),
             [commands = commands, shelf = shelf, name, strings = strings] {
+                // The pad lands on the first button: keep that one harmless. A
+                // button with the cancel role would always be moved last.
                 return components::Group(
+                    components::Button(strings->text("akira/common/cancel"), [shelf] { shelf->dismiss(); })
+                        .id(composition::ElementKey{ "consoles.delete-keep" }),
                     components::Button(strings->text("akira/common/delete"), components::ButtonRole::destructive,
-                        [commands, name] { commands->remove(name); }),
-                    components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel,
-                        [shelf] { shelf->dismiss(); }));
+                        [commands, name] { commands->remove(name); })
+                        .id(composition::ElementKey{ "consoles.delete-confirm" }));
             },
             [message] { return components::Text(message); })
         .confirmation_dialog(strings->text("akira/hosts/select_host_to_link"), asked(ConsoleShelf::Ask::Link),

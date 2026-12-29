@@ -32,7 +32,7 @@ public:
     static constexpr float eyebrowSize = 14.0F;
     static constexpr float eyebrowTracking = 2.2F;
     static constexpr float tagRadius = 9.0F;
-    static constexpr float iconSide = 48.0F;
+    static constexpr float iconSide = 44.0F;
     static constexpr float cardRadius = 26.0F;
     static constexpr float bottomShade = 0.72F;
     static constexpr float leadingShade = 0.5F;

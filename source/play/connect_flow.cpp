@@ -49,7 +49,9 @@ void ConnectFlow::advance(ConnectionStage stage)
 void ConnectFlow::follow(libchiaking::play::ConnectStep step, bool reconnecting)
 {
     const int reported = static_cast<int>(stageOf(step));
-    if (reconnecting || reported > current.load())
+    // Waking follows a first attempt that got further: say so, it is the long wait.
+    const bool waking = step == libchiaking::play::ConnectStep::waking_console;
+    if (reconnecting || waking || reported > current.load())
         current = reported;
 }
 

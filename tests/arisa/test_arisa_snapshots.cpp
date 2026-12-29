@@ -42,6 +42,7 @@
 #include <vector>
 
 #include "accounts/ui/account_model.hpp"
+#include "app/arisa/touch_row.hpp"
 #include "app/arisa/confirmation.hpp"
 #include "app/arisa/notices.hpp"
 #include "app/arisa/overlay_palette.hpp"
@@ -721,6 +722,14 @@ public:
         return at && within(*at, key);
     }
 
+    auto heightOf(std::string_view key) -> float
+    {
+        for (const runtime::Introspection::NodeRecord& record : application->introspection().nodes())
+            if (record.key == key)
+                return record.bounds.height;
+        return 0.0F;
+    }
+
     auto spills(std::string_view scope) -> std::vector<std::string>
     {
         constexpr float slack = 0.5F;
@@ -1184,6 +1193,42 @@ TEST(arisa_shot_exit_confirm)
     REQUIRE(shots.settle());
     REQUIRE(shots.press("exit.confirm"));
     CHECK(shots.model.view().get().exitConfirmed);
+}
+
+TEST(arisa_shot_delete_console)
+{
+    using provider::Button;
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    shots.shelf.ask(ConsoleShelf::Prompt{ .ask = ConsoleShelf::Ask::Delete, .catalogName = "Study", .text = "Delete Study?" });
+    REQUIRE(shots.settle(60));
+    CHECK(shots.focusedWithin("consoles.delete-keep"));
+    CHECK(shots.write("delete_console"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
+    CHECK(shots.focusedWithin("consoles.delete-confirm"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::b }));
+    CHECK(!shots.shelf.view().get().prompt.has_value());
+}
+
+TEST(arisa_buttons_and_rows_are_large_enough_for_a_finger)
+{
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.warnDns("m.np.playstation.com", "192.168.20.1", std::chrono::steady_clock::now());
+    REQUIRE(shots.start(shots.shell()));
+    CHECK(shots.heightOf("dns.ok") >= 40.0F);
+    shots.model.tick(std::chrono::steady_clock::now() + std::chrono::seconds(6));
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("dns.ok"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK(!shots.model.view().get().dns.has_value());
+    shots.settingsModel().close();
+    shots.model.showSettings(true);
+    REQUIRE(shots.settle(60));
+    CHECK(shots.heightOf("arisa.list.row.0") >= akira::app::arisa::touchRow);
 }
 
 TEST(arisa_shot_pin)

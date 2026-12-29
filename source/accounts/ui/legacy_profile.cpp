@@ -1,4 +1,5 @@
 #include "accounts/ui/legacy_profile.hpp"
+#include "app/arisa/touch_row.hpp"
 
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_role.hpp>
@@ -65,6 +66,7 @@ auto LegacyProfile::body(composition::Context& context) const -> composition::El
                 .labels_hidden()
                 .id(composition::ElementKey{ "legacy.name" }))))
                        .form_style(structure::FormStyle::cards())
+                       .default_min_list_row_height(app::arisa::touchRow)
                        .scroll_content_background(composition::Visibility::hidden));
     if (view.legacyRefusal)
         rows.push_back(components::Text(strings->text(refusalKey(*view.legacyRefusal)))
