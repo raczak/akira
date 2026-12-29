@@ -398,6 +398,20 @@ public:
     std::optional<float> uiScale;
     std::optional<arisa::theme::DynamicTypeSize> typeSize;
 
+    auto slide(std::string_view key, float from, float to) -> bool
+    {
+        const std::optional<composition::Rect> row = areaOf(key);
+        if (!row)
+            return false;
+        const auto at = [&](float share) {
+            return pixel(composition::Point{ .x = row->x + row->width * share, .y = row->y + row->height - 12.0F });
+        };
+        return touch(at(from), provider::TouchPhase::began, 2) && touch(at(to), provider::TouchPhase::moved, 2)
+            && touch(at(to), provider::TouchPhase::ended, 12);
+    }
+
+    auto localBitrate() const -> int { return picture.profile(akira::play::StreamProfile::Local).bitrate(); }
+
     auto connectingOf(const akira::play::ConnectFlow::Ring& ring) -> akira::play::ui::ConnectingScreen::Progress
     {
         return akira::play::ui::ConnectingScreen::progressOf(ring, "Living room", *strings);
@@ -1800,6 +1814,79 @@ TEST(arisa_pad_reaches_every_account_token_action)
     CHECK(shots.focusedWithin("account.refresh"));
     REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
     CHECK(shots.focusedWithin("account.clear"));
+}
+
+TEST(arisa_pad_moves_a_slider_only_after_a)
+{
+    using provider::Button;
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    const auto bitrate = [&] { return shots.localBitrate(); };
+    const auto press = [&](Button button) { return shots.pad(provider::Buttons{ button }); };
+    const auto reach = [&] {
+        for (int step = 0; step < 12 && !shots.focusedWithin("picture.bitrate"); ++step)
+            REQUIRE(press(Button::dpad_down));
+        CHECK(shots.focusedWithin("picture.bitrate"));
+    };
+    const int start = bitrate();
+    REQUIRE(press(Button::dpad_right));
+    reach();
+    REQUIRE(press(Button::dpad_right));
+    CHECK_EQ(bitrate(), start);
+    CHECK(shots.focusedWithin("picture.bitrate"));
+    CHECK(shots.write("slider_resting"));
+    REQUIRE(press(Button::dpad_left));
+    CHECK_EQ(bitrate(), start);
+    CHECK(shots.focusedWithin("settings.pages"));
+
+    REQUIRE(press(Button::dpad_right));
+    reach();
+    REQUIRE(press(Button::a));
+    REQUIRE(press(Button::dpad_right));
+    const int raised = bitrate();
+    CHECK(raised > start);
+    CHECK(shots.focusedWithin("picture.bitrate"));
+    CHECK(shots.write("slider_editing"));
+    REQUIRE(press(Button::b));
+    CHECK_EQ(bitrate(), start);
+    CHECK(shots.focusedWithin("picture.bitrate"));
+
+    REQUIRE(press(Button::a));
+    REQUIRE(press(Button::dpad_right));
+    REQUIRE(press(Button::a));
+    CHECK_EQ(bitrate(), raised);
+    REQUIRE(press(Button::dpad_left));
+    CHECK_EQ(bitrate(), raised);
+    CHECK(shots.focusedWithin("settings.pages"));
+
+    REQUIRE(press(Button::dpad_right));
+    reach();
+    REQUIRE(press(Button::a));
+    REQUIRE(press(Button::dpad_left));
+    REQUIRE(press(Button::dpad_down));
+    CHECK(!shots.focusedWithin("picture.bitrate"));
+    CHECK_EQ(bitrate(), start);
+    REQUIRE(press(Button::dpad_up));
+    CHECK(shots.focusedWithin("picture.bitrate"));
+    REQUIRE(press(Button::dpad_right));
+    CHECK_EQ(bitrate(), start);
+}
+
+TEST(arisa_finger_moves_a_slider_at_once)
+{
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    const int start = shots.localBitrate();
+    REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.8F));
+    CHECK(shots.localBitrate() > start);
 }
 
 TEST(arisa_shot_settings_account_dialogs)

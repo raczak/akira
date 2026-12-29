@@ -1,4 +1,5 @@
 #include "play/ui/stream_dock.hpp"
+#include "settings/ui/pad_slider.hpp"
 
 #include <arisa/async/awaitables.hpp>
 #include <arisa/components/button.hpp>
@@ -299,15 +300,14 @@ auto StreamDock::colourRow(const ColourAdjustments& colour, ColourAdjustments::C
         components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::Space{ sliderSpacing } },
         components::HStack(components::Text(title), components::Spacer(),
             components::Text(describe(channel, colour.value(channel))).font(theme::Font::body.monospaced_digit())),
-        controls::Slider(composition::Binding<double>([edit, channel] { return edit->view().get().colour.value(channel); },
+        settings::ui::PadSlider(composition::Binding<double>([edit, channel] { return edit->view().get().colour.value(channel); },
                              [edit, sink, channel](double value) {
                                  const ColourAdjustments changed = edit->view().get().colour.with(channel, value);
                                  edit->setColour(changed);
                                  sink->tuneColour(changed);
                              }),
             controls::ClosedRange<double>{ .lower_bound = limits.lower, .upper_bound = limits.upper }, ColourAdjustments::step,
-            components::Text(title))
-            .labels_hidden())
+            title, *strings))
         .id(composition::ElementKey{ std::string("stream-dock.") + channelKey(channel) });
 }
 
@@ -350,15 +350,14 @@ auto StreamDock::soundPanel(Volume volume) const -> composition::Element
             .font_weight(theme::Font::Weight::semibold),
         components::HStack(components::Text(title), components::Spacer(),
             components::Text(akira::text::format("{}%", std::lround(volume.level() * 100.0))).font(theme::Font::body.monospaced_digit())),
-        controls::Slider(composition::Binding<double>([edit] { return edit->view().get().volume.level(); },
+        composition::Element(settings::ui::PadSlider(composition::Binding<double>([edit] { return edit->view().get().volume.level(); },
                              [edit, sink](double value) {
                                  const Volume chosen(value);
                                  edit->setVolume(chosen);
                                  sink->tuneVolume(chosen);
                              }),
             controls::ClosedRange<double>{ .lower_bound = Volume::lowest, .upper_bound = Volume::highest }, Volume::step,
-            components::Text(title))
-            .labels_hidden()
+            title, *strings))
             .id(composition::ElementKey{ "stream-dock.volume" }));
 }
 
@@ -371,12 +370,11 @@ auto StreamDock::bitrateRow(StreamProfile profile, const PictureProfile& shown) 
             components::Text(strings->format("akira/settings/kbps", shown.bitrate()))
                 .font(theme::Font::body.monospaced_digit())
                 .foreground_style(theme::ColourRole::secondary_label)),
-        controls::Slider(composition::Binding<double>([edit, profile] { return static_cast<double>(edit->profile(profile).bitrate()); },
+        settings::ui::PadSlider(composition::Binding<double>([edit, profile] { return static_cast<double>(edit->profile(profile).bitrate()); },
                              [edit, profile](double value) { edit->chooseBitrate(profile, static_cast<int>(std::lround(value))); }),
             controls::ClosedRange<double>{ .lower_bound = static_cast<double>(shown.minBitrate()),
                 .upper_bound = static_cast<double>(shown.maxBitrate()) },
-            static_cast<double>(PictureProfile::bitrateStep), components::Text(strings->text("akira/settings/bitrate_short")))
-            .labels_hidden())
+            static_cast<double>(PictureProfile::bitrateStep), strings->text("akira/settings/bitrate_short"), *strings))
         .id(composition::ElementKey{ "stream-dock.bitrate" });
 }
 

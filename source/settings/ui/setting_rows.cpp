@@ -1,4 +1,5 @@
 #include "settings/ui/setting_rows.hpp"
+#include "settings/ui/pad_slider.hpp"
 
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_style.hpp>
@@ -67,13 +68,12 @@ auto SettingRows::slider(std::string label, std::string_view id, controls::Close
                                             .spacing = theme::space::xs },
                          components::HStack(components::Text(label), components::Spacer(),
                              components::Text(std::move(shown)).foreground_style(theme::ColourRole::secondary_label)),
-                         controls::Slider(composition::Binding<double>(std::move(read),
+                         PadSlider(composition::Binding<double>(std::move(read),
                                               [edit, write = std::move(write)](double value) {
                                                   write(value);
                                                   edit->commit();
                                               }),
-                             range, step, components::Text(label))
-                             .labels_hidden()),
+                             range, step, label, *strings)),
         id, key);
 }
 

@@ -1,4 +1,5 @@
 #include "settings/ui/picture_section.hpp"
+#include "settings/ui/pad_slider.hpp"
 
 #include <arisa/components/group.hpp>
 #include <arisa/components/hstack.hpp>
@@ -185,14 +186,13 @@ auto PictureSection::stream(const play::PictureProfile& profile) const -> compos
         components::HStack(components::Text(strings->text("akira/settings/bitrate_short")), components::Spacer(),
             components::Text(strings->format("akira/settings/kbps", profile.bitrate()))
                 .foreground_style(theme::ColourRole::secondary_label)),
-        controls::Slider(composition::Binding<double>(
+        PadSlider(composition::Binding<double>(
                              [edit, which] { return static_cast<double>(edit->profile(which).bitrate()); },
                              [edit, which](double value) { edit->chooseBitrate(which, static_cast<int>(std::lround(value))); }),
             controls::ClosedRange<double>{ .lower_bound = static_cast<double>(profile.minBitrate()),
                 .upper_bound = static_cast<double>(profile.maxBitrate()) },
             static_cast<double>(play::PictureProfile::bitrateStep),
-            components::Text(strings->text("akira/settings/bitrate_short")))
-            .labels_hidden())
+            strings->text("akira/settings/bitrate_short"), *strings))
                        .help(help->title(helpId(which, "Bitrate")), help->body(helpId(which, "Bitrate")))
                        .id(composition::ElementKey{ "picture.bitrate" }));
     return structure::Section(
@@ -235,11 +235,10 @@ auto PictureSection::upscaling(const play::PictureProfile& profile, const Pictur
             components::HStack(components::Text(strings->text("akira/settings/rcas_strength")), components::Spacer(),
                 components::Text(strings->format("akira/settings/percent_format", values.rcasStrength))
                     .foreground_style(theme::ColourRole::secondary_label)),
-            controls::Slider(composition::Binding<double>([edit] { return static_cast<double>(edit->view().get().rcasStrength); },
+            PadSlider(composition::Binding<double>([edit] { return static_cast<double>(edit->view().get().rcasStrength); },
                                  [edit](double value) { edit->setRcasStrength(static_cast<int>(std::lround(value))); }),
                 controls::ClosedRange<double>{ .lower_bound = 0.0, .upper_bound = 100.0 }, 5.0,
-                components::Text(strings->text("akira/settings/rcas_strength")))
-                .labels_hidden())
+                strings->text("akira/settings/rcas_strength"), *strings))
                            .help(help->title("settings/rcasSharpness"), help->body("settings/rcasSharpness"))
                            .id(composition::ElementKey{ "picture.rcas-strength" }));
     return structure::Section(
