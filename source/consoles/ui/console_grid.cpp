@@ -69,7 +69,7 @@ auto ConsoleGrid::body(composition::Context& context) const -> composition::Elem
     const RecentShelf::View played = recent ? context.read(recent->view()) : RecentShelf::View{};
     composition::Element screen =
         components::ScrollView(content(view, width.get(), played)
-                                   .padding(theme::Insets{ .top = theme::Space{ 4.0F }, .bottom = theme::Space{ 30.0F } })
+                                   .padding(theme::Insets{ .top = theme::Space{ 4.0F }, .bottom = theme::Space{ 8.0F } })
                                    .frame({ .max_width = composition::infinity,
                                        .alignment = composition::Alignment::top_leading }))
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
@@ -117,7 +117,7 @@ auto ConsoleGrid::continues(const std::vector<ConsoleShelf::Card>& cards, float 
     const bool compact = columnsFor(width, cards.size()) > 1;
     const bool owned = !played.titles.empty()
         && std::ranges::any_of(cards, [&played](const ConsoleShelf::Card& card) { return card.catalogName == played.catalogName; });
-    return owned && (!compact || played.banner.has_value());
+    return owned && ((!compact && width >= twoColumnWidth) || played.banner.has_value());
 }
 
 auto ConsoleGrid::grid(const std::vector<ConsoleShelf::Card>& cards, float width,
@@ -135,7 +135,7 @@ auto ConsoleGrid::grid(const std::vector<ConsoleShelf::Card>& cards, float width
             const bool owned = !played.titles.empty() && played.catalogName == cards[index].catalogName;
             const bool layered = owned && played.banner && played.banner->catalogName == cards[index].catalogName;
             composition::Element card = ConsoleCard(cards[index], compact, *commands, *strings,
-                owned ? std::optional<RecentPlay::Title>(played.titles.front()) : std::nullopt,
+                owned && width >= twoColumnWidth ? std::optional<RecentPlay::Title>(played.titles.front()) : std::nullopt,
                 layered ? played.banner : std::nullopt);
             row.push_back(compact ? std::move(card).frame({ .width = cardWidth })
                                   : std::move(card).frame({ .max_width = composition::infinity }));

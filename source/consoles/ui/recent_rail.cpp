@@ -85,7 +85,7 @@ auto RecentRail::tile(const std::string& catalogName, const RecentPlay::Title& t
                     .padding(theme::Space{ playInset })
                     .opacity(focused ? 1.0F : 0.0F))
             .overlay(components::ShapeView(theme::Shape::rounded(artRadius))
-                         .stroke_border(theme::ColourValue(theme::ColourRole::accent).opacity(focused ? 1.0F : 0.0F),
+                         .stroke_border(theme::ColourValue(theme::ColourRole::keyboard_focus_indicator).opacity(focused ? 1.0F : 0.0F),
                              focusBorder))
             .scale_effect(focused ? focusLift : 1.0F);
     composition::Element label =

@@ -172,7 +172,7 @@ auto ShellScreen::home(const ShellModel::View& view, RailEdge edge, bool sheet) 
                     .bottom = theme::Space{ hintsBottom + railBand(edge) } })
                 .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
                     .alignment = composition::Alignment::bottom_leading }));
-    layers.push_back(std::move(rail));
+    layers.push_back(std::move(rail).id(composition::ElementKey{ "shell.rail" }));
     layers.push_back(hints(edge));
     return components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::top_leading }, std::move(layers))
         .on_command(provider::Button::y, strings->text("akira/rail/menu"), [held] { held->callRail(); })
@@ -207,10 +207,11 @@ auto ShellScreen::page(const ShellModel::View& view, RailEdge edge) const -> com
                 .alignment = composition::Alignment::top_leading }))
         .padding(theme::Insets{ .top = theme::Space{ edge == RailEdge::Top ? pageTopUnderBar : pageTop },
             .leading = theme::Space{ edge == RailEdge::Left ? pageLeading : pageTrailing },
-            .bottom = theme::Space{ edge == RailEdge::Bottom ? pageBottomOverBar : pageBottom },
+            .bottom = theme::Space{ pageBottom + railBand(edge) },
             .trailing = theme::Space{ pageTrailing } })
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
             .alignment = composition::Alignment::top_leading })
+        .focus_section()
         .id(composition::ElementKey{ "shell.page" });
 }
 
@@ -267,6 +268,7 @@ auto ShellScreen::settingsPanel(RailEdge edge) const -> composition::Element
                 components::Image(components::Image::SystemName{ "close" }).frame({ .width = 22.0F, .height = 22.0F }))
                 .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
                 .button_border_shape(components::ButtonBorderShape::circle())
+                .focusable(false)
                 .id(composition::ElementKey{ "settings.close" }))
             .padding(theme::Insets{ .top = theme::Space{ 16.0F }, .leading = theme::Space{ 22.0F },
                 .trailing = theme::Space{ 18.0F } });

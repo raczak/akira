@@ -4,16 +4,15 @@
 #include <arisa/components/button_style.hpp>
 #include <arisa/components/divider.hpp>
 #include <arisa/components/glass_panel.hpp>
-#include <arisa/components/group.hpp>
 #include <arisa/components/hstack.hpp>
 #include <arisa/components/image.hpp>
+#include <arisa/components/spacer.hpp>
 #include <arisa/components/text.hpp>
 #include <arisa/components/vstack.hpp>
-#include <arisa/components/zstack.hpp>
 #include <arisa/composition/content_shape_kinds.hpp>
+#include <arisa/composition/default_focus_evaluation_priority.hpp>
 #include <arisa/controls/menu.hpp>
 #include <arisa/controls/menu_style.hpp>
-#include <arisa/theme/colour.hpp>
 #include <arisa/theme/shape.hpp>
 #include <arisa/theme/space.hpp>
 #include <arisa/theme/typography.hpp>
@@ -48,8 +47,9 @@ auto Rail::body(composition::Context& context) const -> composition::Element
 {
     const ShellModel::View& view = context.read(model->view());
     const auto focus = context.state(stopFocus);
+    const auto settled = context.state(appeared);
     const bool upright = vertical(edge);
-    const Look look{ .expanded = !upright || focus.get().has_value(), .vertical = upright, .focus = focus };
+    const Look look{ .vertical = upright, .focus = focus };
     ShellModel* held = model;
     std::vector<composition::Element> stops;
     std::vector<std::optional<ShellModel::Page>> shownPages;
@@ -70,6 +70,8 @@ auto Rail::body(composition::Context& context) const -> composition::Element
         stops.push_back(std::move(*account));
         ++index;
     }
+    if (upright)
+        stops.push_back(components::Spacer());
     stops.push_back(stop(strings->text("akira/app/exit"), "power_settings_new", false, [held] { held->askExit(); }, index, look));
     composition::Element stack = upright
         ? composition::Element(components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
@@ -78,8 +80,8 @@ auto Rail::body(composition::Context& context) const -> composition::Element
         : composition::Element(components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::center,
                                                       .spacing = theme::Space{ stopSpacing } },
               std::move(stops)));
-    stack = upright ? std::move(stack).frame({ .width = look.expanded ? expandedWidth : collapsedWidth,
-                          .alignment = composition::Alignment::leading })
+    stack = upright ? std::move(stack).frame({ .width = width, .max_height = composition::infinity,
+                          .alignment = composition::Alignment::top_leading })
                     : std::move(stack).frame({ .height = barHeight });
     composition::Element panel = std::move(stack)
                                      .padding(theme::Space{ padding })
@@ -91,11 +93,14 @@ auto Rail::body(composition::Context& context) const -> composition::Element
                                                  held->show(*shownPages[*now]);
                                          })
                                      .on_change(view.railCalls, [focus, current] { focus.set(current); })
+                                     .on_appear([settled] { settled.set(true); })
                                      .id(composition::ElementKey{ "rail" });
-    return placed(std::move(panel), upright && look.expanded);
+    if (settled.get())
+        panel = std::move(panel).default_focus(focus, current, composition::DefaultFocusEvaluationPriority::user_initiated);
+    return placed(std::move(panel));
 }
 
-auto Rail::placed(composition::Element panel, bool expanded) const -> composition::Element
+auto Rail::placed(composition::Element panel) const -> composition::Element
 {
     if (!vertical(edge))
         return std::move(panel)
@@ -103,12 +108,9 @@ auto Rail::placed(composition::Element panel, bool expanded) const -> compositio
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity,
                 .alignment = edge == RailEdge::Top ? composition::Alignment::top : composition::Alignment::bottom });
     const composition::Alignment side = edge == RailEdge::Left ? composition::Alignment::leading : composition::Alignment::trailing;
-    return components::ZStack(components::ZStackOptions{ .alignment = side },
-        composition::Element(components::Group())
-            .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
-            .background(theme::ColourValue(theme::Colour::hex(0x000000)).opacity(expanded ? dimOpacity : 0.0F))
-            .allows_hit_testing(false),
-        std::move(panel).padding(theme::Space{ inset }))
+    return components::VStack(std::move(panel))
+        .padding(theme::Insets{ .top = theme::Space{ inset }, .leading = theme::Space{ inset },
+            .bottom = theme::Space{ footer }, .trailing = theme::Space{ inset } })
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity, .alignment = side });
 }
 
@@ -121,14 +123,12 @@ auto Rail::stop(std::string title, std::string symbol, bool selected, std::funct
                         .foreground_style(selected ? theme::ColourValue(theme::ColourRole::accent)
                                                    : theme::ColourValue(theme::ColourRole::secondary_label))
                         .frame({ .width = iconColumn, .height = iconColumn }));
-    if (look.expanded)
-        label.push_back(components::Text(std::move(title))
-                            .font(theme::Font::callout)
+    label.push_back(components::Text(std::move(title))
+                            .font(theme::Font::body)
                             .font_weight(theme::Font::Weight::medium)
                             .foreground_style(selected ? theme::ColourValue(theme::ColourRole::label)
                                                        : theme::ColourValue(theme::ColourRole::secondary_label))
-                            .line_limit(1)
-                            .fixed_size());
+                            .line_limit(1));
     return components::Button([perform = std::move(perform)] { perform(); },
         shaped(components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::center,
                                       .spacing = theme::Space{ labelSpacing } },
@@ -153,13 +153,11 @@ auto Rail::profile(composition::Context& context, std::size_t index, const Look&
     std::vector<composition::Element> label;
     label.push_back(composition::Element(accounts::ui::AccountAvatar(summary.name, summary.avatarUrl, avatarSide))
                         .frame({ .width = iconColumn, .height = iconColumn }));
-    if (look.expanded)
-        label.push_back(components::Text(summary.name.empty() ? strings->text("akira/settings/no_active_profile") : summary.name)
-                            .font(theme::Font::callout)
+    label.push_back(components::Text(summary.name.empty() ? strings->text("akira/settings/no_active_profile") : summary.name)
+                            .font(theme::Font::body)
                             .font_weight(theme::Font::Weight::medium)
                             .foreground_style(theme::ColourRole::secondary_label)
-                            .line_limit(1)
-                            .fixed_size());
+                            .line_limit(1));
     return controls::Menu(accounts::ui::AccountMenu::choices(*accounts, shown, *strings),
         shaped(components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::center,
                                       .spacing = theme::Space{ labelSpacing } },
@@ -175,12 +173,11 @@ auto Rail::profile(composition::Context& context, std::size_t index, const Look&
 
 auto Rail::shaped(composition::Element label, bool selected, const Look& look) const -> composition::Element
 {
-    const bool aligned = look.expanded;
     composition::Element framed = std::move(label).padding(
-        theme::Insets::symmetric(theme::Space{ aligned ? stopInset : 0.0F }, theme::Space{ 0.0F }));
+        theme::Insets::symmetric(theme::Space{ stopInset }, theme::Space{ 0.0F }));
     framed = look.vertical
         ? std::move(framed).frame({ .max_width = composition::infinity, .min_height = stopHeight,
-              .alignment = aligned ? composition::Alignment::leading : composition::Alignment::center })
+              .alignment = composition::Alignment::leading })
         : std::move(framed).frame({ .min_height = stopHeight });
     return std::move(framed).background(
         theme::ColourValue(theme::ColourRole::accent).opacity(selected ? selectedOpacity : 0.0F),

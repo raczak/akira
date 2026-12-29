@@ -96,6 +96,7 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/consoles/recent_play.cpp \
                       $(CURDIR)/source/trophies/title_listing.cpp \
                       $(CURDIR)/source/trophies/trophy_listing.cpp \
+                      $(CORE_DIR)/src/core/consoles/model/console/hardware_id.cpp \
                       $(CORE_DIR)/src/core/trophies/model/ids.cpp \
                       $(CORE_DIR)/src/core/utils/text/ascii.cpp \
                       $(CORE_DIR)/src/core/catalog/model/details/content_url.cpp \

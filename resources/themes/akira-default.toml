@@ -7,15 +7,16 @@ accent = "#0091FF"
 window_background = { light = "#F5F5F7", dark = "#1E1E1E" }
 system_grouped_background = { light = "#F5F5F7", dark = "#1E1E1E" }
 label = { light = "#262626", dark = "#DFDFE0" }
-secondary_label = { light = "#6F6F6F", dark = "#A0A0A1" }
-tertiary_label = { light = "#A8A8AD", dark = "#616162" }
+secondary_label = { light = "#5F5F62", dark = "#B8B8BA" }
+tertiary_label = { light = "#737378", dark = "#8E8E93" }
+keyboard_focus_indicator = { light = "#0057B8", dark = "#FFFFFF" }
 control_background = { light = "#FFFFFF", dark = "#2C2C2E" }
 green = { light = "#28CD41", dark = "#30D158" }
 orange = { light = "#FF8D28", dark = "#FF9230" }
 red = { light = "#FF383C", dark = "#FF4245" }
 
 [focus]
-style = "highlight"
+style = "ring"
 
 [radii]
 control = 9
@@ -66,30 +67,30 @@ weight = "medium"
 line_height = 19
 
 [type.body]
+size = 16
+weight = "regular"
+line_height = 21
+
+[type.callout]
 size = 15
 weight = "regular"
 line_height = 20
 
-[type.callout]
+[type.footnote]
 size = 14
 weight = "regular"
 line_height = 19
 
-[type.footnote]
+[type.caption]
 size = 13
 weight = "regular"
 line_height = 17
 
-[type.caption]
-size = 12
-weight = "regular"
-line_height = 16
-
 [type.caption2]
-size = 10.5
+size = 12
 weight = "medium"
-line_height = 13
+line_height = 15
 
 [preferences]
-handheld_scale = 1.0
-docked_scale = 1.0
+handheld_scale = 1.25
+docked_scale = 1.25

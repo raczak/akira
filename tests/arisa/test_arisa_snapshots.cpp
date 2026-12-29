@@ -439,6 +439,21 @@ public:
 
     void checkNat() { nat->start(); }
 
+    auto focusedWithin(std::string_view key) const -> bool
+    {
+        std::optional<composition::NodeId> at = application->introspection().focus().focused;
+        while (at)
+        {
+            const std::optional<runtime::Introspection::NodeRecord> record = application->introspection().node(*at);
+            if (!record)
+                return false;
+            if (record->key == key)
+                return true;
+            at = record->parent;
+        }
+        return false;
+    }
+
     auto press(std::string_view key) -> bool
     {
         return application->root().activate(composition::ElementKey{ std::string(key) }) && settle();
@@ -455,7 +470,7 @@ public:
 
     auto settingsTab(std::size_t index) -> bool
     {
-        return pressWithin("settings.pages", structure::DockBar::key_of(structure::DockBar::tab_key, index));
+        return press(akira::settings::ui::SettingsScreen::menuKey(akira::settings::ui::SettingsScreen::pages(settings).at(index)));
     }
 
     auto themeLoaded() -> bool
@@ -911,7 +926,7 @@ private:
 
 }
 
-TEST(arisa_collapsed_rail_stops_are_square)
+TEST(arisa_rail_stops_are_named_and_tall)
 {
     Shots shots;
     shots.model.ready();
@@ -922,8 +937,44 @@ TEST(arisa_collapsed_rail_stops_are_square)
         if (record.key == "rail.stop.0")
             stop = record;
     REQUIRE(stop.has_value());
-    CHECK(std::abs(stop->bounds.width - akira::app::arisa::Rail::stopHeight) < 0.5F);
+    CHECK(stop->bounds.width > akira::app::arisa::Rail::stopHeight * 2.0F);
     CHECK(std::abs(stop->bounds.height - akira::app::arisa::Rail::stopHeight) < 0.5F);
+}
+
+TEST(arisa_pad_alone_reaches_and_leaves_every_settings_page)
+{
+    using provider::Button;
+    using Screen = akira::settings::ui::SettingsScreen;
+    Shots shots;
+    shots.model.ready();
+    shots.showConsoles({ Shots::facts("Living room", true, true, false) });
+    REQUIRE(shots.start(shots.shell()));
+    CHECK(shots.focusedWithin("Living room.primary"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
+    CHECK(shots.focusedWithin("shell.page"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_left }));
+    CHECK(shots.focusedWithin("rail.stop.0"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
+    CHECK(shots.focusedWithin("rail.stop.1"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::a }));
+    CHECK(shots.focusedWithin(Screen::menuKey(Screen::Page::General)));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
+    CHECK(shots.focusedWithin("settings.content"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::b }));
+    CHECK(shots.focusedWithin(Screen::menuKey(Screen::Page::General)));
+    shots.settingsModel().open(akira::settings::ui::SettingsModel::Detail::Mapping);
+    REQUIRE(shots.settle());
+    CHECK(shots.spills("settings.panel").empty());
+    REQUIRE(shots.pad(provider::Buttons{ Button::b }));
+    CHECK(shots.focusedWithin(Screen::menuKey(Screen::Page::General)));
+    const std::vector<Screen::Page> pages = Screen::pages(shots.settingsModel());
+    for (std::size_t step = 2; step < pages.size(); ++step)
+    {
+        REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
+        CHECK(shots.focusedWithin(Screen::menuKey(pages[step])));
+    }
+    REQUIRE(shots.pad(provider::Buttons{ Button::b }));
+    CHECK(shots.focusedWithin("rail.stop.1"));
 }
 
 TEST(arisa_probe_rail_on_trophies)
@@ -1444,7 +1495,7 @@ TEST(arisa_touch_drives_the_shell_on_every_pack)
             shots.model.ready();
             shots.showHouse();
             REQUIRE(shots.start(shots.shell(), pack, appearance::ColorSchemePreference::dark, size));
-            CHECK(shots.viewportWidth() == 1280.0F);
+            CHECK(shots.viewportWidth() == 1024.0F);
             REQUIRE(shots.tap("Living room.primary"));
             CHECK(shots.consoleCommands().primaries == std::vector<std::string>{ "Living room" });
         }
@@ -1468,7 +1519,7 @@ TEST(arisa_touch_drives_the_shell_on_every_pack)
         docked.showHouse();
         REQUIRE(docked.start(docked.shell(), pack, appearance::ColorSchemePreference::dark, Shots::switch2Handheld,
             provider::DisplayMode::docked));
-        CHECK(docked.viewportWidth() == 1280.0F);
+        CHECK(docked.viewportWidth() == 1024.0F);
     }
 }
 

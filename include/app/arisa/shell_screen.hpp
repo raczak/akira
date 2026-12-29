@@ -43,16 +43,15 @@ public:
         trophies::ui::TrophyModel* trophies = nullptr;
     };
 
-    static constexpr float pageLeading = 112.0F;
+    static constexpr float pageLeading = Rail::width + (Rail::inset * 2.0F);
     static constexpr float pageTrailing = 24.0F;
     static constexpr float pageTop = 24.0F;
     static constexpr float pageTopUnderBar = Rail::barHeight + (Rail::inset * 2.0F) + 4.0F;
-    static constexpr float pageBottomOverBar = Rail::barHeight + (Rail::inset * 2.0F) + 4.0F;
     static constexpr float pageBottom = 58.0F;
     static constexpr float pageSpacing = 14.0F;
     static constexpr float hintsTrailing = 24.0F;
     static constexpr float hintsBottom = 18.0F;
-    static constexpr float settingsSide = 56.0F;
+    static constexpr float settingsSide = 16.0F;
     static constexpr float settingsTop = 16.0F;
     static constexpr float settingsBottom = 50.0F;
     static constexpr float settingsScrim = 0.16F;

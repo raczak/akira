@@ -18,13 +18,13 @@ namespace akira::consoles::ui {
 
 class RecentRail final : public ::arisa::composition::Component {
 public:
-    static constexpr float artSize = 148.0F;
+    static constexpr float artSize = 128.0F;
     static constexpr float artRadius = 12.0F;
     static constexpr float tileSpacing = 16.0F;
     static constexpr float playSize = 34.0F;
     static constexpr float playInset = 8.0F;
     static constexpr float edgeInset = 8.0F;
-    static constexpr float focusBorder = 3.0F;
+    static constexpr float focusBorder = 4.0F;
     static constexpr float focusLift = 1.04F;
     static constexpr ::arisa::composition::FocusState<std::string> tileFocus{ "consoles.recent.focus" };
 

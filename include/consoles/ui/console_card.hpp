@@ -25,14 +25,14 @@ public:
     static constexpr float artShadowDrop = 10.0F;
     static constexpr float spacing = 24.0F;
     static constexpr float horizontalPadding = 28.0F;
-    static constexpr float verticalPadding = 18.0F;
+    static constexpr float verticalPadding = 14.0F;
     static constexpr float compactVerticalPadding = 20.0F;
     static constexpr float nameSize = 26.0F;
     static constexpr float compactNameSize = 24.0F;
-    static constexpr float eyebrowSize = 13.0F;
+    static constexpr float eyebrowSize = 14.0F;
     static constexpr float eyebrowTracking = 2.2F;
     static constexpr float tagRadius = 9.0F;
-    static constexpr float iconSide = 44.0F;
+    static constexpr float iconSide = 48.0F;
     static constexpr float cardRadius = 26.0F;
     static constexpr float bottomShade = 0.72F;
     static constexpr float leadingShade = 0.5F;
@@ -70,7 +70,7 @@ private:
     auto badge() const -> ::arisa::composition::Element;
     auto tag() const -> ::arisa::composition::Element;
     auto actions() const -> ::arisa::composition::Element;
-    auto iconButton(const char* symbol, const char* label, std::string key, bool destructive,
+    auto iconButton(const char* symbol, const char* label, const char* caption, std::string key, bool destructive,
         std::function<void()> pressed) const -> ::arisa::composition::Element;
     auto statusText() const -> std::string;
     auto statusColour() const -> ::arisa::theme::ColourValue;

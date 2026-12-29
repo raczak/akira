@@ -24,7 +24,7 @@ public:
     static constexpr float emptyHeight = 420.0F;
     static constexpr ::arisa::composition::StateKey<float> available{ "console-grid-width", 0.0F };
 
-    static constexpr float recentGap = 26.0F;
+    static constexpr float recentGap = 16.0F;
 
     ConsoleGrid(ConsoleShelf& shelf, ConsoleCommands& commands, const app::Strings& strings);
     ConsoleGrid(ConsoleShelf& shelf, ConsoleCommands& commands, RecentShelf* recent, const app::Strings& strings);

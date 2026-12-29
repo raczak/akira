@@ -220,7 +220,7 @@ auto ConsoleCard::badge() const -> composition::Element
             .frame({ .width = 8.0F, .height = 8.0F })
             .background(statusColour(), theme::Shape::capsule()),
         components::Text(statusText())
-            .font(theme::Font::system(12.0F, theme::Font::Weight::semibold))
+            .font(theme::Font::system(14.0F, theme::Font::Weight::semibold))
             .foreground_style(theme::ColourRole::secondary_label)
             .line_limit(1))
         .padding(theme::Insets::symmetric(theme::Space{ 10.0F }, theme::Space{ 5.0F }))
@@ -278,21 +278,28 @@ auto ConsoleCard::tag() const -> composition::Element
         .id(composition::ElementKey{ card.catalogName + ".route" });
 }
 
-auto ConsoleCard::iconButton(const char* symbol, const char* label, std::string key, bool destructive,
+auto ConsoleCard::iconButton(const char* symbol, const char* label, const char* caption, std::string key, bool destructive,
     std::function<void()> pressed) const -> composition::Element
 {
     std::optional<components::ButtonRole> role;
     if (destructive)
         role = components::ButtonRole::destructive;
+    composition::Element face = components::Image(components::Image::SystemName{ symbol })
+                                    .font(theme::Font::system(20.0F, theme::Font::Weight::semibold))
+                                    .foreground_style(destructive ? theme::ColourRole::red : theme::ColourRole::label);
+    if (!compact)
+        face = composition::Element(components::HStack(components::HStackOptions{ .spacing = theme::Space{ 8.0F } }, std::move(face),
+                                        components::Text(strings->text(caption))
+                                            .font(theme::Font::system(17.0F, theme::Font::Weight::medium))
+                                            .line_limit(1)))
+                   .padding(theme::Insets::symmetric(theme::Space{ 16.0F }, theme::Space{ 0.0F }));
     return components::Button(role, std::move(pressed),
-        components::Image(components::Image::SystemName{ symbol })
-            .font(theme::Font::system(15.0F, theme::Font::Weight::semibold))
-            .foreground_style(destructive ? theme::ColourRole::red : theme::ColourRole::label)
-            .frame({ .width = iconSide, .height = iconSide })
-            .glass_effect(theme::Glass::clear().interactive(), theme::Shape::circle()))
+        std::move(face)
+            .frame({ .min_width = iconSide, .min_height = iconSide })
+            .glass_effect(theme::Glass::clear().interactive(), theme::Shape::capsule()))
         .button_style(components::ButtonStyle::plain())
         .content_shape(composition::ContentShapeKinds::interaction | composition::ContentShapeKinds::focus_effect,
-            theme::Shape::circle())
+            theme::Shape::capsule())
         .accessibility_label(strings->text(label))
         .id(composition::ElementKey{ std::move(key) });
 }
@@ -310,20 +317,20 @@ auto ConsoleCard::actions() const -> composition::Element
             : composition::Element(components::Button(actionText(), pressed));
         primary = std::move(primary)
                       .font(theme::Font::system(17.0F, theme::Font::Weight::semibold))
-                      .control_size(components::ControlSize::large)
+                      .control_size(components::ControlSize::extra_large)
                       .id(composition::ElementKey{ card.catalogName + ".primary" });
         primary = prominent ? std::move(primary).button_style(components::ButtonStyle::glass_prominent())
                             : std::move(primary).button_style(components::ButtonStyle::glass(theme::Glass::clear()));
         row.push_back(std::move(primary));
     }
     if (!card.options.empty())
-        row.push_back(iconButton("edit", "akira/hosts/edit_console", card.catalogName + ".edit", false,
+        row.push_back(iconButton("edit", "akira/hosts/edit_console", "akira/common/edit", card.catalogName + ".edit", false,
             [commands = commands, name = card.catalogName] { commands->edit(name); }));
     if (std::ranges::contains(card.options, ConsoleEntry::Option::Delete))
-        row.push_back(iconButton("delete", "akira/hosts/delete_console", card.catalogName + ".delete", true,
+        row.push_back(iconButton("delete", "akira/hosts/delete_console", "akira/common/delete", card.catalogName + ".delete", true,
             [commands = commands, name = card.catalogName] { commands->askDelete(name); }));
     if (std::ranges::contains(card.options, ConsoleEntry::Option::Ignore))
-        row.push_back(iconButton("visibility_off", "akira/hosts/ignore_console", card.catalogName + ".ignore", false,
+        row.push_back(iconButton("visibility_off", "akira/hosts/ignore_console", "akira/common/ignore", card.catalogName + ".ignore", false,
             [commands = commands, name = card.catalogName] { commands->ignore(name); }));
     if (missingLocally())
         row.push_back(components::Text(strings->text("akira/hosts/missing_locally"))
