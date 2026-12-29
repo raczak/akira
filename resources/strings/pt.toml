@@ -759,6 +759,8 @@
 "akira/settings/pair_btn" = "  Parear com o app Companion"
 "akira/settings/pair_companion" = "Parear com o app Companion"
 "akira/settings/percent_format" = "{0}%"
+"akira/settings/seconds_format" = "{0} s"
+"akira/settings/waking_wait" = "Espera ao ativar o console"
 "akira/settings/performance" = "Desempenho"
 "akira/settings/picture_adjustments" = "Ajustes de imagem"
 "akira/settings/port_guess_count" = "Quantidade de portas adivinhadas"

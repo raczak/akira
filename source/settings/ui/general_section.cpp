@@ -206,6 +206,12 @@ auto GeneralSection::performance(const SettingRows& rows) const -> composition::
     network::NetworkSettings& network = model->parts().network;
     play::StreamSettings& stream = model->parts().stream;
     std::vector<composition::Element> shown;
+    shown.push_back(rows.slider(rows.text("akira/settings/waking_wait"), "settings/wakingWait",
+        controls::ClosedRange<double>{ .lower_bound = network::NetworkSettings::minimumWakingWait,
+            .upper_bound = network::NetworkSettings::maximumWakingWait },
+        10.0, [&network] { return static_cast<double>(network.wakingWaitSeconds()); },
+        [&network](double value) { network.setWakingWaitSeconds(static_cast<int>(std::lround(value))); },
+        strings->format("akira/settings/seconds_format", network.wakingWaitSeconds())));
     shown.push_back(rows.toggle(rows.text("akira/settings/holepunch_retry"), "settings/holepunchRetry",
         [&network] { return network.holepunchRetry(); }, [&network](bool value) { network.setHolepunchRetry(value); }));
     shown.push_back(rows.toggle(rows.text("akira/settings/request_idr"), "settings/requestIdrOnFecFailure",

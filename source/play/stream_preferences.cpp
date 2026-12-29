@@ -2,6 +2,7 @@
 #include "log/log.hpp"
 
 #include <algorithm>
+#include <chrono>
 
 #include "consoles/host.hpp"
 #include "network/network_settings.hpp"
@@ -102,6 +103,7 @@ auto StreamPreferences::tuned(play::PictureRequest picture, std::uint32_t takion
                             .value_or(play::SoundRequest{});
     preferences.developer = *developer;
     preferences.internet = *internet;
+    preferences.waking_wait = std::chrono::seconds(networkSettings.wakingWaitSeconds());
     return preferences;
 }
 

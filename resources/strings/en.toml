@@ -759,6 +759,8 @@
 "akira/settings/pair_btn" = "  Pair with Companion App"
 "akira/settings/pair_companion" = "Pair with Companion App"
 "akira/settings/percent_format" = "{0}%"
+"akira/settings/seconds_format" = "{0} s"
+"akira/settings/waking_wait" = "Console Wake-Up Wait"
 "akira/settings/performance" = "Performance"
 "akira/settings/picture_adjustments" = "Picture Adjustments"
 "akira/settings/port_guess_count" = "Port Guess Count"

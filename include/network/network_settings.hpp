@@ -15,6 +15,10 @@ namespace akira::network {
 
 class NetworkSettings final : public settings::Section {
 public:
+    static constexpr int minimumWakingWait = 30;
+    static constexpr int maximumWakingWait = 120;
+    static constexpr int defaultWakingWait = 60;
+
     using DnsListener = std::function<void(const std::vector<libchiaking::platform::IpAddress>&)>;
 
     NetworkSettings(settings::SettingsStore& store, DnsListener dnsChanged);
@@ -44,6 +48,9 @@ public:
     bool autoReconnect() const { return reconnect; }
     void setAutoReconnect(bool enabled) { reconnect = enabled; }
 
+    int wakingWaitSeconds() const { return wakingWait; }
+    void setWakingWaitSeconds(int seconds);
+
     int companionPort() const { return companion; }
     void setCompanionPort(int port);
 
@@ -62,6 +69,7 @@ private:
     std::vector<libchiaking::platform::IpAddress> dnsServers;
     bool reconnect = true;
     int companion = 8080;
+    int wakingWait = defaultWakingWait;
 };
 
 }

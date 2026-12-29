@@ -759,6 +759,8 @@
 "akira/settings/pair_btn" = "  與伴侶應用程式配對"
 "akira/settings/pair_companion" = "與伴侶應用程式配對"
 "akira/settings/percent_format" = "{0}%"
+"akira/settings/seconds_format" = "{0} 秒"
+"akira/settings/waking_wait" = "主機喚醒等待時間"
 "akira/settings/performance" = "效能"
 "akira/settings/picture_adjustments" = "畫面調整"
 "akira/settings/port_guess_count" = "端口猜測數量"

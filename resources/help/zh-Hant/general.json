@@ -19,6 +19,11 @@
     "body": "當前版本。連續點按七次可解鎖進階選項選單。",
     "image": ""
   },
+  "settings/wakingWait": {
+    "title": "主機喚醒等待時間",
+    "body": "喚醒處於休眠模式的主機後，持續嘗試連接的時長。如果主機啟動較慢，請調高此值。",
+    "image": ""
+  },
   "settings/holepunchRetry": {
     "title": "NAT 打洞重試",
     "body": "NAT 打洞失敗時最多嘗試四次，而不是首次失敗後立即停止。",

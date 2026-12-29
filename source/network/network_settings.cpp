@@ -3,6 +3,7 @@
 #include "settings/settings_store.hpp"
 #include "log/log.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace akira::network {
@@ -45,6 +46,8 @@ void NetworkSettings::read(const toml::table& config)
 
     if (auto val = config["stream"]["auto_reconnect"].value<bool>())
         reconnect = *val;
+    if (auto val = config["stream"]["waking_wait"].value<int64_t>(); val && std::in_range<int>(*val))
+        setWakingWaitSeconds(static_cast<int>(*val));
 }
 
 void NetworkSettings::write(toml::table& config) const
@@ -62,6 +65,8 @@ void NetworkSettings::write(toml::table& config) const
 
     if (!reconnect)
         settings::SettingsStore::table(config, "stream").insert("auto_reconnect", false);
+    if (wakingWait != defaultWakingWait)
+        settings::SettingsStore::table(config, "stream").insert("waking_wait", wakingWait);
 }
 
 void NetworkSettings::setPortGuessingCount(int count)
@@ -81,6 +86,11 @@ void NetworkSettings::setCustomDnsServers(std::vector<libchiaking::platform::IpA
     dnsServers = std::move(servers);
     if (dnsChanged)
         dnsChanged(dnsServers);
+}
+
+void NetworkSettings::setWakingWaitSeconds(int seconds)
+{
+    wakingWait = std::clamp(seconds, minimumWakingWait, maximumWakingWait);
 }
 
 void NetworkSettings::setCompanionPort(int port)

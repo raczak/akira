@@ -19,6 +19,11 @@
     "body": "Versão atual. Toque sete vezes para desbloquear o menu de Usuário avançado.",
     "image": ""
   },
+  "settings/wakingWait": {
+    "title": "Espera ao ativar o console",
+    "body": "Por quanto tempo continuar tentando conectar depois de ativar um console em modo de repouso. Aumente se o console demorar a ficar pronto.",
+    "image": ""
+  },
   "settings/holepunchRetry": {
     "title": "Nova tentativa de holepunch",
     "body": "Tenta atravessar o NAT até quatro vezes em vez de parar após a primeira falha.",
