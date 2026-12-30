@@ -534,10 +534,12 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
     settings::ui::PictureOptions* edit = picture;
     const PictureProfile& shown = picture->profile(which);
     std::vector<composition::Element> rows;
-    rows.push_back(components::Text(strings->text(screenOf(which) == Screen::Tv ? "akira/stream_menu/picture_tv" : "akira/stream_menu/picture_handheld"))
-                       .font(theme::Font::title2)
-                       .font_weight(theme::Font::Weight::semibold));
-    rows.push_back(settings::ui::PictureWords(shown, *strings).outcomeNote().id(composition::ElementKey{ "stream-dock.outcome" }));
+    rows.push_back(components::VStack(
+        components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::space::xs },
+        components::Text(strings->text(screenOf(which) == Screen::Tv ? "akira/stream_menu/picture_tv" : "akira/stream_menu/picture_handheld"))
+            .font(theme::Font::title2)
+            .font_weight(theme::Font::Weight::semibold),
+        settings::ui::PictureWords(shown, *strings).outcomeNote().id(composition::ElementKey{ "stream-dock.outcome" })));
     if (!shown.upscaling())
     {
         std::vector<std::pair<VideoResolution, std::string>> choices;
@@ -585,7 +587,7 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
                        .button_sizing(components::ButtonSizing::flexible)
                        .id(composition::ElementKey{ "stream-dock.restart" }));
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
-                                  .spacing = theme::Space{ colourSpacing } },
+                                  .spacing = theme::Space{ pictureSpacing } },
         std::move(rows));
 }
 

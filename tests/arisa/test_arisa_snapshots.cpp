@@ -1481,6 +1481,15 @@ TEST(arisa_menu_over_a_game_explains_the_picture)
     REQUIRE(shots.start(shots.streamDock()));
     REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
     CHECK(shots.shows("stream-dock.outcome"));
+    // The longest form of the panel, and still nothing to scroll.
+    CHECK(shots.shows("stream-dock.resolution"));
+    const std::optional<composition::Rect> title = shots.areaOf("stream-dock.outcome");
+    for (int step = 0; step < 12 && !shots.focusedWithin("stream-dock.resolution"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_up }));
+    REQUIRE(shots.focusedWithin("stream-dock.resolution"));
+    CHECK(shots.areaOf("stream-dock.outcome") == title);
+    CHECK(shots.write("explained_menu_native"));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
     shots.pictureOptions().chooseUpscale(akira::play::StreamProfile::Local, 1080);
     shots.pictureOptions().chooseBitrate(akira::play::StreamProfile::Local, 20000);
     REQUIRE(shots.settle());

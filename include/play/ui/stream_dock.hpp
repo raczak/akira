@@ -50,6 +50,8 @@ public:
     static constexpr float panelPadding = 24.0F;
     static constexpr float panelSpacing = 18.0F;
     static constexpr float colourSpacing = 14.0F;
+    /// Its rows fill the panel to the last point: any more and it scrolls.
+    static constexpr float pictureSpacing = 11.0F;
     static constexpr float sliderSpacing = 6.0F;
     static constexpr float dockGap = 14.0F;
     static constexpr float dockBottom = 12.0F;
