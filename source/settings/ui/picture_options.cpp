@@ -8,12 +8,14 @@
 
 namespace akira::settings::ui {
 
-PictureOptions::PictureOptions(play::StreamSettings& stream, SettingsStore& store, bool fsr4k)
+PictureOptions::PictureOptions(play::StreamSettings& stream, play::AutoPicture& automatic, SettingsStore& store, bool fsr4k)
     : stream(stream)
+    , automatic(automatic)
     , store(store)
     , state(Values{
           .profiles = std::apply([&](auto... each) { return std::array{ play::PictureProfile(stream, each, fsr4k)... }; },
               play::streamProfiles),
+          .automatic = automatic.enabled(),
           .rcas = stream.rcasEnabled(),
           .rcasStrength = stream.rcasStrength(),
           .colour = stream.colour(),
@@ -35,6 +37,22 @@ void PictureOptions::change(play::StreamProfile chosen, Change&& edit)
         return;
     edited.applyTo(stream);
     state.update([&](Values& values) { values.profiles[static_cast<std::size_t>(chosen)] = edited; });
+    save();
+}
+
+void PictureOptions::setAutomatic(bool enabled)
+{
+    if (enabled == state.get().automatic)
+        return;
+    automatic.setEnabled(enabled);
+    state.write(&Values::automatic, enabled);
+    save();
+}
+
+void PictureOptions::measureAgain(play::StreamProfile way)
+{
+    automatic.forget(way);
+    state.update([](Values& values) { ++values.cleared; });
     save();
 }
 

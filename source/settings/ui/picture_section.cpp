@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "play/stream_settings.hpp"
+#include "settings/ui/automatic_words.hpp"
 #include "settings/ui/picture_words.hpp"
 #include "util/text_format.hpp"
 
@@ -75,16 +76,54 @@ auto PictureSection::body(composition::Context& context) const -> composition::E
     const play::StreamProfile shown =
         legacy && chosen.get() == play::StreamProfile::Remote ? play::StreamProfile::Local : chosen.get();
     const auto picked = context.state(screen);
-    const play::PictureProfile& profile = options->profile(play::shownOn(shown, picked.get().value_or(currentScreen(*model))));
+    const play::StreamProfile which = play::shownOn(shown, picked.get().value_or(currentScreen(*model)));
+    const play::PictureProfile& profile = options->profile(which);
     const SettingRows rows(*model, *help, *strings);
     std::vector<composition::Element> sections;
+    sections.push_back(automaticSwitch());
     sections.push_back(structure::Section(screenPicker(picked), routePicker(chosen, legacy)));
-    sections.push_back(size(profile));
-    sections.push_back(flow(profile));
+    if (values.automatic)
+        sections.push_back(automaticWay(which));
+    else
+    {
+        sections.push_back(size(profile));
+        sections.push_back(flow(profile));
+    }
     sections.push_back(finish(values, rows));
     if (std::vector<composition::Element> choices = renderer(rows); !choices.empty())
         sections.push_back(rows.section(rows.text("akira/settings/renderer"), std::move(choices)));
     return structure::Form(std::move(sections));
+}
+
+auto PictureSection::automaticSwitch() const -> composition::Element
+{
+    PictureOptions* edit = options;
+    return structure::Section(controls::Toggle(strings->text("akira/settings/auto_picture"),
+        composition::Binding<bool>([edit] { return edit->view().get().automatic; }, [edit](bool value) { edit->setAutomatic(value); }))
+            .help(help->title("settings/autoPicture"), help->body("settings/autoPicture"))
+            .id(composition::ElementKey{ "picture.auto" }));
+}
+
+auto PictureSection::automaticWay(play::StreamProfile profile) const -> composition::Element
+{
+    PictureOptions* edit = options;
+    const AutomaticWords words(edit->choice(profile), *strings);
+    std::vector<composition::Element> rows;
+    for (const AutomaticWords::Fact& fact : words.facts())
+        rows.push_back(components::LabeledContent(fact.label, fact.value).id(composition::ElementKey{ "picture.auto." + fact.key }));
+    if (words.measured())
+        rows.push_back(components::Button(strings->text("akira/settings/auto_again"),
+            components::Image::SystemName{ "restart_alt" }, [edit, profile] { edit->measureAgain(profile); })
+                           .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+                           .help(help->title("settings/autoAgain"), help->body("settings/autoAgain"))
+                           .id(composition::ElementKey{ "picture.auto.again" }));
+    return structure::Section(
+        structure::Section::Labels{ .header = components::VStack(
+                                        components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                            .spacing = theme::space::xs },
+                                        components::Text(strings->text("akira/settings/auto_result")),
+                                        words.note().id(composition::ElementKey{ "picture.auto.why" })) },
+        std::move(rows));
 }
 
 auto PictureSection::finish(const PictureOptions::Values& values, const SettingRows& rows) const -> composition::Element
@@ -92,12 +131,13 @@ auto PictureSection::finish(const PictureOptions::Values& values, const SettingR
     play::StreamSettings& stream = model->parts().stream;
     PictureOptions* edit = options;
     std::vector<composition::Element> shown;
-    shown.push_back(controls::Toggle(strings->text("akira/settings/rcas"),
+    if (!values.automatic)
+        shown.push_back(controls::Toggle(strings->text("akira/settings/rcas"),
         composition::Binding<bool>([edit] { return edit->view().get().rcas; },
             [edit](bool value) { edit->setRcas(value); }))
                        .help(help->title("settings/rcasEnabled"), help->body("settings/rcasEnabled"))
                        .id(composition::ElementKey{ "picture.rcas" }));
-    if (values.rcas)
+    if (!values.automatic && values.rcas)
         shown.push_back(components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                               .spacing = theme::space::xs },
             components::HStack(components::Text(strings->text("akira/settings/rcas_strength")), components::Spacer(),

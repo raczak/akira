@@ -4,8 +4,8 @@
 
 namespace akira::play {
 
-StreamState::StreamState(const StreamSettings& stream, settings::DeveloperSettings& developer)
-    : stream(stream), developer(developer)
+StreamState::StreamState(const StreamSettings& stream, const AutoPicture& automatic, settings::DeveloperSettings& developer)
+    : stream(stream), automatic(automatic), developer(developer)
 {
 }
 
@@ -20,21 +20,43 @@ void StreamState::setProfile(StreamProfile value)
     if (routeOf(value) != routeOf(activeProfile))
         lighter.reset();
     activeProfile = value;
+    tuned = automatic.enabled() ? std::optional(automatic.choose(value)) : std::nullopt;
 }
 
 auto StreamState::picture() const -> StreamPicture
 {
-    return lighter.value_or(stream.picture(activeProfile));
+    if (lighter)
+        return *lighter;
+    return tuned ? tuned->picture : stream.picture(activeProfile);
+}
+
+auto StreamState::wanted(StreamProfile value) const -> StreamPicture
+{
+    return automatic.enabled() ? automatic.choose(value).picture : stream.picture(value);
 }
 
 bool StreamState::easuEnabled() const
 {
+    if (tuned)
+        return easuTargetHeight() > toInt(picture().resolution);
     return stream.fsrEnabled(activeProfile);
 }
 
 int StreamState::easuTargetHeight() const
 {
+    if (tuned)
+        return tuned->screenLines;
     return stream.upscaleTargetHeight(activeProfile, picture().resolution);
+}
+
+bool StreamState::rcasEnabled() const
+{
+    return tuned ? easuEnabled() : stream.rcasEnabled();
+}
+
+float StreamState::rcasSharpness() const
+{
+    return tuned ? tunedSharpness : stream.rcasSharpness();
 }
 
 }

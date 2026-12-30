@@ -324,9 +324,9 @@ VkShaderStageFlags VulkanRenderer::pushStages(Program program)
 VulkanRenderer::FsrConfig VulkanRenderer::fsrConfig(int inputWidth, int inputHeight, VkExtent2D display) const
 {
     FsrConfig config{
-        .rcas = m_stream.rcasEnabled(),
+        .rcas = m_stream_state.rcasEnabled(),
         .dithering = m_stream.ditheringEnabled(),
-        .sharpness = m_stream.rcasSharpness(),
+        .sharpness = m_stream_state.rcasSharpness(),
         .inputWidth = inputWidth,
         .inputHeight = inputHeight,
         .display = display,
@@ -1208,7 +1208,7 @@ void VulkanRenderer::renderVideo(FrameRecorder& frameRecorder)
         const int targetH = m_stream_state.easuTargetHeight();
         const int targetW = (targetH * 16) / 9;
         const bool easuNeeded = m_stream_state.easuEnabled() && targetH > 0 && (width < targetW || height < targetH);
-        m_fsr_pending = easuNeeded || m_stream.rcasEnabled();
+        m_fsr_pending = easuNeeded || m_stream_state.rcasEnabled();
         m_configured_width = width;
         m_configured_height = height;
         publishFsrSummary(nullptr);

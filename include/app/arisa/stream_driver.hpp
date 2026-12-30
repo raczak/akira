@@ -35,6 +35,7 @@
 #include "play/stream_launcher.hpp"
 #include "play/ui/connecting_screen.hpp"
 #include "play/couch_table.hpp"
+#include "play/link_meter.hpp"
 #include "play/menu_hold.hpp"
 #include "play/ui/menu_hold_hint.hpp"
 #include "play/diagnostics_report.hpp"
@@ -177,6 +178,8 @@ private:
     void logPads() const;
     void followPads();
     void logHealth();
+    void logChoice();
+    void keepLearned();
     void showHold(float progress);
     void openDock(std::optional<play::StreamControls::Control> opening = std::nullopt);
     void closeDock();
@@ -220,6 +223,7 @@ private:
     bool throughTunnel = false;
     play::GameRecovery recovery;
     play::WeakLink weakLink;
+    play::LinkMeter linkMeter;
     Clock::time_point linkAt{};
     std::optional<Clock::time_point> offerUntil;
     play::BatteryWatch batteries;

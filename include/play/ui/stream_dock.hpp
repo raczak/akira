@@ -129,6 +129,9 @@ private:
     auto opening(const std::vector<Panel>& shown) const -> int;
     auto dock(::arisa::composition::StateHandle<int> chosen, const std::vector<Panel>& shown) const
         -> ::arisa::composition::Element;
+    auto automaticPanel(StreamProfile which) const -> ::arisa::composition::Element;
+    auto automaticSwitch(bool on) const -> ::arisa::composition::Element;
+    auto applyButton() const -> ::arisa::composition::Element;
     auto streamPanel(const settings::ui::PictureOptions::Values& values) const -> ::arisa::composition::Element;
     auto explained(::arisa::composition::Element row, std::string_view id) const -> ::arisa::composition::Element;
     auto bitrateRow(StreamProfile profile, const PictureProfile& shown) const -> ::arisa::composition::Element;

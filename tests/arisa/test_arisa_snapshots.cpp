@@ -352,7 +352,8 @@ public:
         , network(store, [](const std::vector<libchiaking::platform::IpAddress>&) {})
         , developer(store)
         , appSettings(store)
-        , picture(stream, store, false)
+        , automatic(store, false)
+        , picture(stream, automatic, store, false)
         , sound(stream, store)
         , controls(controllers, store)
         , help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "help", std::getenv("HELP_LANGUAGE") ? std::getenv("HELP_LANGUAGE") : "")
@@ -1011,6 +1012,24 @@ public:
     auto settingsModel() -> akira::settings::ui::SettingsModel& { return settings; }
     auto consoleCommands() -> QuietConsoles& { return consoles; }
     auto streamControls() -> QuietStream& { return streamCommands; }
+    auto automaticPicture() -> akira::play::AutoPicture& { return automatic; }
+    /// Plays pretended games over a network that carries so much.
+    void played(akira::play::StreamProfile way, double carries, int games, int minutes = 20, double hiccups = 0.0)
+    {
+        for (int game = 0; game < games; ++game)
+        {
+            automatic.enter(way, "home");
+            const akira::play::StreamPicture asked = automatic.choose(way).picture;
+            const double wanted = asked.bitrate / 1000.0 * 0.92;
+            for (int each = 0; each < minutes * 6; ++each)
+            {
+                const bool wrong = wanted > carries || (hiccups > 0.0 && each % static_cast<int>(1.0 / hiccups) == 0);
+                automatic.learn(akira::play::LinkWindow{ .picture = asked, .receivedMbps = std::min(wanted, carries),
+                    .roundTrip = 38.0, .slowRoundTrip = wrong ? 121.0 : 52.0, .lossPercent = wrong ? 3.4 : 0.1,
+                    .picturesLost = wrong ? 8U : 0U });
+            }
+        }
+    }
     auto pictureOptions() -> akira::settings::ui::PictureOptions& { return picture; }
     auto soundOptions() -> akira::settings::ui::SoundOptions& { return sound; }
     auto streamSettings() -> akira::play::StreamSettings& { return stream; }
@@ -1105,6 +1124,7 @@ private:
     akira::network::NetworkSettings network;
     akira::settings::DeveloperSettings developer;
     akira::app::AppSettings appSettings;
+    akira::play::AutoPicture automatic;
     akira::settings::ui::PictureOptions picture;
     akira::settings::ui::SoundOptions sound;
     akira::settings::ui::ControlOptions controls;
@@ -1472,6 +1492,110 @@ TEST(arisa_picture_settings_say_what_a_choice_gives)
     REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
     CHECK(!edit.profile(StreamProfile::Local).upscaling());
     CHECK_EQ(edit.profile(StreamProfile::Local).bitrate(), 10000);
+}
+
+TEST(arisa_automatic_picture_says_what_it_chose_and_why)
+{
+    using akira::play::StreamProfile;
+    struct Case { const char* name; double carries; int games; int minutes; double hiccups; };
+    for (const Case& each : { Case{ "start", 30.0, 0, 0, 0.0 }, Case{ "learning", 30.0, 1, 3, 0.0 }, Case{ "best", 30.0, 6, 20, 0.0 },
+             Case{ "limit", 8.0, 6, 20, 0.0 }, Case{ "unsteady", 30.0, 8, 20, 0.34 } })
+    {
+        Shots shots;
+        shots.speak("fr");
+        shots.played(StreamProfile::Local, each.carries, each.games, each.minutes, each.hiccups);
+        shots.pictureOptions().setAutomatic(true);
+        shots.model.ready();
+        shots.showHouse();
+        shots.model.showSettings(true);
+        REQUIRE(shots.start(shots.shell()));
+        REQUIRE(shots.settingsTab(2));
+        CHECK(shots.shows("picture.auto.why"));
+        CHECK(!shots.shows("picture.bitrate"));
+        CHECK(shots.shows("picture.auto.ping") == (each.games > 0));
+        CHECK(shots.write(std::string("auto_") + each.name));
+    }
+}
+
+TEST(arisa_turning_the_automatic_picture_off_brings_back_every_choice)
+{
+    using akira::play::StreamProfile;
+    Shots shots;
+    shots.speak("fr");
+    akira::settings::ui::PictureOptions& edit = shots.pictureOptions();
+    edit.chooseUpscale(StreamProfile::Local, 1080);
+    edit.chooseBitrate(StreamProfile::Local, 7500);
+    edit.chooseFps(StreamProfile::Vpn, akira::play::VideoFps::Fps30);
+    edit.setRcas(true);
+    edit.setRcasStrength(35);
+    const auto before = edit.view().get();
+    const std::array stored{ shots.streamSettings().picture(StreamProfile::Local), shots.streamSettings().picture(StreamProfile::Vpn) };
+    shots.played(StreamProfile::Local, 8.0, 3);
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    REQUIRE(shots.reach("picture.auto"));
+    REQUIRE(shots.settle(70));
+    CHECK(shots.write("auto_help"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK(edit.view().get().automatic);
+    CHECK(shots.shows("picture.auto.why"));
+    CHECK(!shots.shows("picture.rcas"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK(edit.view().get() == before);
+    CHECK(shots.streamSettings().picture(StreamProfile::Local) == stored[0]);
+    CHECK(shots.streamSettings().picture(StreamProfile::Vpn) == stored[1]);
+    CHECK(shots.shows("picture.outcome"));
+}
+
+TEST(arisa_automatic_picture_is_reached_with_the_pad)
+{
+    Shots shots;
+    shots.speak("fr");
+    shots.played(akira::play::StreamProfile::Local, 8.0, 4);
+    shots.streamSettings().setDitheringEnabled(true);
+    shots.pictureOptions().setAutomatic(true);
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    for (const std::string& row : shots.rowsStepped())
+    {
+        std::printf("      steps over %s\n", row.c_str());
+        CHECK(false);
+    }
+    REQUIRE(shots.reach("picture.auto.again"));
+    CHECK(shots.write("auto_again"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK_EQ(shots.automaticPicture().choose(akira::play::StreamProfile::Local).minutes, 0);
+    REQUIRE(shots.settle());
+    CHECK(!shots.shows("picture.auto.again"));
+}
+
+TEST(arisa_menu_over_a_game_leaves_the_picture_to_akira)
+{
+    Shots shots;
+    shots.speak("fr");
+    shots.played(akira::play::StreamProfile::Local, 8.0, 4);
+    REQUIRE(shots.start(shots.streamDock()));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
+    CHECK(shots.shows("stream-dock.auto"));
+    for (int step = 0; step < 14 && !shots.focusedWithin("stream-dock.auto"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_up }));
+    REQUIRE(shots.focusedWithin("stream-dock.auto"));
+    CHECK(shots.write("auto_menu_off"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK(shots.pictureOptions().view().get().automatic);
+    REQUIRE(shots.settle());
+    CHECK(shots.shows("stream-dock.auto-why"));
+    CHECK(shots.shows("stream-dock.restart"));
+    CHECK(shots.write("auto_menu_on"));
+    for (int step = 0; step < 14 && !shots.focusedWithin("stream-dock.restart"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    REQUIRE(shots.focusedWithin("stream-dock.restart"));
 }
 
 TEST(arisa_menu_over_a_game_explains_the_picture)
@@ -2679,6 +2803,9 @@ TEST(arisa_finger_moves_a_slider_at_once)
     REQUIRE(shots.start(shots.shell()));
     REQUIRE(shots.settingsTab(2));
     const int start = shots.localBitrate();
+    // Further down the page than the screen is tall.
+    REQUIRE(shots.reach("picture.bitrate"));
+    REQUIRE(shots.settle());
     REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.8F));
     CHECK(shots.localBitrate() > start);
 }

@@ -76,6 +76,9 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/play/controller_settings.cpp \
                       $(CURDIR)/source/play/picture_profile.cpp \
                       $(CURDIR)/source/play/picture_advice.cpp \
+                      $(CURDIR)/source/play/way_record.cpp \
+                      $(CURDIR)/source/play/auto_picture.cpp \
+                      $(CURDIR)/source/play/link_meter.cpp \
                       $(CURDIR)/source/settings/settings_store.cpp \
                       $(CURDIR)/source/settings/help_catalog.cpp \
                       $(CURDIR)/source/settings/release_notes.cpp \
@@ -228,6 +231,10 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/connect_flow.cpp \
                 $(CURDIR)/source/play/game_recovery.cpp \
                 $(CURDIR)/source/play/weak_link.cpp \
+                $(CURDIR)/source/play/link_meter.cpp \
+                $(CURDIR)/source/play/way_record.cpp \
+                $(CURDIR)/source/play/auto_picture.cpp \
+                $(CURDIR)/source/play/stream_state.cpp \
                 $(CURDIR)/source/play/battery_watch.cpp \
                 $(CURDIR)/source/play/stream_picture.cpp \
                 $(CURDIR)/source/play/session_ending.cpp \

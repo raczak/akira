@@ -152,7 +152,7 @@ void App::buildScreens()
         services.store.save();
     help.emplace(helpDirectory, strings->language());
     log::info("[ARISA] {} help entries", help->size());
-    picture.emplace(services.stream, services.store, services.platform.supplies(platform::PlatformCapability::fsr_4k));
+    picture.emplace(services.stream, services.autoPicture, services.store, services.platform.supplies(platform::PlatformCapability::fsr_4k));
     sound.emplace(services.stream, services.store);
     controls.emplace(services.controllers, services.store);
     nat.emplace(services.dispatcher, [&core = services.core] { return network::NatReport(network::NatProbe(core).check()); },

@@ -24,6 +24,7 @@
 #include "network/resolver_hook.hpp"
 #include "network/wireguard_manager.hpp"
 #include "platform/factory.hpp"
+#include "play/auto_picture.hpp"
 #include "play/chiaki_core.hpp"
 #include "play/controller_settings.hpp"
 #include "play/lazy_session.hpp"
@@ -97,6 +98,7 @@ private:
     settings::SettingsStore store;
     settings::DeveloperSettings developer_;
     play::StreamSettings stream;
+    play::AutoPicture autoPicture;
     play::ControllerSettings controllers;
     network::NetworkSettings networkSettings;
     accounts::AccountSettings accountSettings;

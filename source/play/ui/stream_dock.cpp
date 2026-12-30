@@ -1,6 +1,7 @@
 #include "play/ui/stream_dock.hpp"
 #include "settings/ui/pad_choice.hpp"
 #include "settings/ui/pad_slider.hpp"
+#include "settings/ui/automatic_words.hpp"
 #include "settings/ui/picture_words.hpp"
 
 #include <arisa/async/awaitables.hpp>
@@ -528,17 +529,64 @@ auto StreamDock::bitrateRow(StreamProfile profile, const PictureProfile& shown) 
     return std::move(row).id(composition::ElementKey{ "stream-dock.bitrate" });
 }
 
+auto StreamDock::automaticSwitch(bool on) const -> composition::Element
+{
+    settings::ui::PictureOptions* edit = picture;
+    composition::Element row = controls::Toggle(strings->text("akira/settings/auto_short"),
+        composition::Binding<bool>([on] { return on; }, [edit](bool value) { edit->setAutomatic(value); }))
+                                   .fixed_size()
+                                   .padding(theme::Edge::horizontal, theme::space::sm);
+    // Once on, the explanation would cover the very numbers it is about.
+    if (!on)
+        row = explained(std::move(row), "settings/autoPicture");
+    return std::move(row).id(composition::ElementKey{ "stream-dock.auto" });
+}
+
+auto StreamDock::applyButton() const -> composition::Element
+{
+    return components::Button(strings->text("akira/stream_menu/apply_reconnect"),
+        components::Image::SystemName{ "restart_alt" }, [commands = commands] { commands->restart(); })
+                       .font(theme::Font::headline)
+                       .button_style(components::ButtonStyle::glass_prominent())
+                       .control_size(components::ControlSize::large)
+                       .button_sizing(components::ButtonSizing::flexible)
+                       .id(composition::ElementKey{ "stream-dock.restart" });
+}
+
+auto StreamDock::automaticPanel(StreamProfile which) const -> composition::Element
+{
+    const settings::ui::AutomaticWords words(picture->choice(which), *strings);
+    std::vector<composition::Element> rows;
+    rows.push_back(components::HStack(components::Text(strings->text("akira/settings/auto_picture"))
+                                          .font(theme::Font::title2)
+                                          .font_weight(theme::Font::Weight::semibold),
+        components::Spacer(), automaticSwitch(true)));
+    rows.push_back(words.note().id(composition::ElementKey{ "stream-dock.auto-why" }));
+    for (const settings::ui::AutomaticWords::Fact& fact : words.facts())
+        rows.push_back(components::HStack(components::Text(fact.label), components::Spacer(),
+            components::Text(fact.value).font(theme::Font::body.monospaced_digit()).foreground_style(theme::ColourRole::secondary_label))
+                           .id(composition::ElementKey{ "stream-dock.auto." + fact.key }));
+    rows.push_back(applyButton());
+    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                  .spacing = theme::Space{ panelSpacing } },
+        std::move(rows));
+}
+
 auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values) const -> composition::Element
 {
     const StreamProfile which = session.profile.value_or(StreamProfile::Local);
+    if (values.automatic)
+        return automaticPanel(which);
     settings::ui::PictureOptions* edit = picture;
     const PictureProfile& shown = picture->profile(which);
     std::vector<composition::Element> rows;
     rows.push_back(components::VStack(
         components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::space::xs },
-        components::Text(strings->text(screenOf(which) == Screen::Tv ? "akira/stream_menu/picture_tv" : "akira/stream_menu/picture_handheld"))
-            .font(theme::Font::title2)
-            .font_weight(theme::Font::Weight::semibold),
+        components::HStack(components::Text(strings->text(
+                               screenOf(which) == Screen::Tv ? "akira/stream_menu/picture_tv" : "akira/stream_menu/picture_handheld"))
+                               .font(theme::Font::title2)
+                               .font_weight(theme::Font::Weight::semibold),
+            components::Spacer(), automaticSwitch(false)),
         settings::ui::PictureWords(shown, *strings).outcomeNote().id(composition::ElementKey{ "stream-dock.outcome" })));
     if (!shown.upscaling())
     {
@@ -579,13 +627,7 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
     rows.push_back(explained(controls::Toggle(strings->text("akira/settings/rcas"),
         composition::Binding<bool>([rcas = values.rcas] { return rcas; }, [edit](bool value) { edit->setRcas(value); })), "settings/rcasEnabled")
                        .id(composition::ElementKey{ "stream-dock.rcas" }));
-    rows.push_back(components::Button(strings->text("akira/stream_menu/apply_reconnect"),
-        components::Image::SystemName{ "restart_alt" }, [commands = commands] { commands->restart(); })
-                       .font(theme::Font::headline)
-                       .button_style(components::ButtonStyle::glass_prominent())
-                       .control_size(components::ControlSize::large)
-                       .button_sizing(components::ButtonSizing::flexible)
-                       .id(composition::ElementKey{ "stream-dock.restart" }));
+    rows.push_back(applyButton());
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ pictureSpacing } },
         std::move(rows));

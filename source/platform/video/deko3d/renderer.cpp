@@ -240,7 +240,7 @@ bool Deko3dRenderer::setupTextures(const VideoFrame& frame)
         m_frame_width / 2, m_frame_height / 2, m_frame_format.chromaPitch);
 
     bool easuSetting = m_stream_state.easuEnabled();
-    bool rcasSetting = m_stream.rcasEnabled();
+    bool rcasSetting = m_stream_state.rcasEnabled();
     int targetH = m_stream_state.easuTargetHeight();
     int targetW = (targetH * 16) / 9;
     bool easuNeeded = easuSetting && targetH > 0 && (m_frame_width < targetW || m_frame_height < targetH);
@@ -426,8 +426,8 @@ void Deko3dRenderer::initFsr()
     m_gpu.waitIdle();
 
     m_easu_enabled = false;
-    m_rcas_enabled = m_stream.rcasEnabled();
-    m_fsr_sharpness = m_stream.rcasSharpness();
+    m_rcas_enabled = m_stream_state.rcasEnabled();
+    m_fsr_sharpness = m_stream_state.rcasSharpness();
 
     int targetH = m_stream_state.easuTargetHeight();
     int targetW = (targetH * 16) / 9;

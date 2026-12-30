@@ -89,11 +89,14 @@ jobs:
           # The checkout leaves the tag without its message.
           git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
           git tag -l --format='%(contents:body)' "$TAG" > notes.md
-          cd build/arisa-nx
+          # What the container built belongs to root: publish from a folder of our own.
+          mkdir release
+          cp build/arisa-nx/akira.nro release/
+          cd release
           sha256sum akira.nro > SHA256SUMS
           flags=()
           if [ "$CHANNEL" = "rc" ]; then
             flags+=(--prerelease)
           fi
           gh release create "$TAG" akira.nro SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$TAG" --notes-file ../../notes.md "${flags[@]}"
+            --title "$TAG" --notes-file ../notes.md "${flags[@]}"

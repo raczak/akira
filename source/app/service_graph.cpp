@@ -24,12 +24,13 @@ ServiceGraph::ServiceGraph(UiSeams seams)
     , store((BootTrace::stage("settings"), SettingsDirectory))
     , developer_(store)
     , stream(store, fsr4k())
+    , autoPicture(store, fsr4k())
     , controllers(store)
     , networkSettings(store, [this](const std::vector<libchiaking::platform::IpAddress>& servers) { dns.configure(servers); })
     , accountSettings(store, [](bool legacy) { httpSetSonyBlocked(legacy); })
     , consoleSettings(store)
     , appSettings_(store)
-    , streamState(stream, developer_)
+    , streamState(stream, autoPicture, developer_)
 {
     store.finishLoading();
 }
@@ -143,6 +144,7 @@ void ServiceGraph::startServices()
         .consoleSettings = consoleSettings,
         .appSettings = appSettings_,
         .hosts = *hosts,
+        .autoPicture = autoPicture,
         .streamState = streamState,
         .dns = dns,
         .http = *http,

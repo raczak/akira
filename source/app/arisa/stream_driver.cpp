@@ -23,10 +23,12 @@
 #include "consoles/host.hpp"
 #include "consoles/host_catalog.hpp"
 #include "log/log.hpp"
+#include "network/current_network.hpp"
 #include "network/network_settings.hpp"
 #include "network/ui/tunnel_control.hpp"
 #include "network/wireguard_manager.hpp"
 #include "platform/factory.hpp"
+#include "play/auto_picture.hpp"
 #include "play/connect_failure.hpp"
 #include "play/connect_words.hpp"
 #include "play/stream_summary.hpp"
@@ -384,7 +386,9 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     screen = services.platform.display().docked() ? play::Screen::Tv : play::Screen::Handheld;
     screenSince.reset();
     const play::StreamRoute route(target.isRemote(), services.wireGuard.isConnected(), target.isPS5(), screen);
+    services.autoPicture.enter(route.profile(), network::CurrentNetwork::mark());
     services.streamState.setProfile(route.profile());
+    logChoice();
     session.setVolume(services.stream.volume());
 
     followConnectLog(target);
@@ -657,9 +661,17 @@ void StreamDriver::troubleAnswered()
 void StreamDriver::followLink()
 {
     const Clock::time_point now = Clock::now();
-    if (now < linkAt || recovery.trouble() != play::GameRecovery::Trouble::None)
+    if (now < linkAt)
         return;
     linkAt = now + linkEvery;
+    if (recovery.trouble() != play::GameRecovery::Trouble::None)
+    {
+        // A cut says nothing about how much the network carries.
+        linkMeter.interrupt(now);
+        return;
+    }
+    if (const auto window = linkMeter.sample(services.session.get().getStreamStats(), now))
+        services.autoPicture.learn(*window);
     if (offerUntil && now >= *offerUntil)
         offerUntil.reset();
     if (!weakLink.sample(hud.report().networkSuffers(), now) || busy())
@@ -707,7 +719,7 @@ void StreamDriver::followScreen()
         return;
     screenSince.reset();
     // Too much detail for the small screen is no loss; too little shows on a TV.
-    const play::StreamPicture better = services.stream.picture(play::shownOn(services.streamState.profile(), now));
+    const play::StreamPicture better = services.streamState.wanted(play::shownOn(services.streamState.profile(), now));
     if (now != play::Screen::Tv || services.streamState.lightened()
         || play::toInt(better.resolution) <= play::toInt(services.streamState.picture().resolution))
         return;
@@ -807,6 +819,45 @@ void StreamDriver::followPads()
     for (const play::CouchTable::Pad& pad : loggedPads)
         for (const int level : pad.batteries)
             log::info("[PADS] battery of {}: {}", static_cast<std::uint32_t>(pad.id), level);
+}
+
+namespace {
+
+auto inWords(play::AutoPicture::Choice::Why why) -> const char*
+{
+    using Why = play::AutoPicture::Choice::Why;
+    switch (why)
+    {
+        case Why::Starting: return "nothing measured yet";
+        case Why::Learning: return "still measuring";
+        case Why::Trying: return "trying one step more";
+        case Why::Best: return "best for this screen";
+        case Why::NetworkLimit: return "the network fails with more";
+        case Why::SwitchLimit: return "the Switch is too slow for more";
+        case Why::Unsteady: return "the network fails whatever is asked";
+    }
+    return "unknown";
+}
+
+}
+
+void StreamDriver::logChoice()
+{
+    const std::optional<play::AutoPicture::Choice>& chosen = services.streamState.chosen();
+    if (!chosen)
+        return;
+    log::info("[AUTO] {} at {} fps and {} kbps: {}, measured {}%; {} min known, {:.0f} ms (up to {:.0f}), {:.1f}% lost, {:.1f} Mbps received",
+        play::toString(chosen->picture.resolution), play::toInt(chosen->picture.fps), chosen->picture.bitrate,
+        inWords(chosen->why), chosen->progress, chosen->minutes, chosen->reading.roundTrip, chosen->reading.slowRoundTrip,
+        chosen->reading.lossPercent, chosen->reading.receivedMbps);
+}
+
+void StreamDriver::keepLearned()
+{
+    services.store.save();
+    const play::AutoPicture::Choice next = services.autoPicture.choose(services.streamState.profile());
+    log::info("[AUTO] {} after this game: {} at {} kbps: {}, measured {}%", services.autoPicture.enabled() ? "chosen" : "would choose",
+        play::toString(next.picture.resolution), next.picture.bitrate, inWords(next.why), next.progress);
 }
 
 void StreamDriver::logHealth()
@@ -1123,7 +1174,10 @@ void StreamDriver::stop()
     offerUntil.reset();
     troubleKnown = false;
     if (video == Video::shown)
+    {
         logHealth();
+        keepLearned();
+    }
     if (connection && host)
         sessionHold.left(host->getHostName(), Clock::now());
     confirmLeave.reset();
@@ -1226,6 +1280,7 @@ void StreamDriver::onPlaying()
     if (back)
         log::info("[ARISA] the game is back");
     recovery.playing(Clock::now());
+    linkMeter.begin(Clock::now());
     if (typedPin && host)
         consoles::ConsoleActions(services.hosts, services.store, services.accounts, services.developer, services.wireGuard,
             services.core)

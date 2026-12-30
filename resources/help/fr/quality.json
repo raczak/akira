@@ -63,5 +63,15 @@
     "title": "Agrandir à",
     "body": "La console envoie une image plus petite, reconstruite ici avec des contours nets (FSR). Utile quand le réseau est limité. Au-delà de la taille de l’écran, presque aucun effet.",
     "image": ""
+  },
+  "settings/autoPicture": {
+    "title": "Réglage automatique",
+    "body": "Akira mesure le réseau pendant que vous jouez : débit reçu, ping et ses pics, données perdues. Il choisit ensuite la définition, la fluidité et le débit qui tiennent sans retard.\nChaque Wi-Fi, le VPN et chaque écran sont suivis à part. Un changement arrive au lancement suivant, jamais en pleine partie.\nVos propres réglages sont gardés et reviennent si vous désactivez ce mode.",
+    "image": ""
+  },
+  "settings/autoAgain": {
+    "title": "Recommencer la mesure",
+    "body": "Oublie les mesures du dernier réseau utilisé de cette façon et repart de zéro. Utile après un changement de box ou d’abonnement.",
+    "image": ""
   }
 }

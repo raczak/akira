@@ -14,6 +14,9 @@ class PictureWords {
 public:
     PictureWords(const play::PictureProfile& picture, const app::Strings& strings);
 
+    /// A number of tenths, the way the language writes it.
+    static auto tenths(int value, const app::Strings& strings) -> std::string;
+
     auto outcome() const -> std::string;
     auto rate() const -> std::string;
     auto balanced() const -> bool { return advice.rate() == play::PictureAdvice::Rate::Balanced; }
@@ -24,8 +27,7 @@ public:
     auto rateNote() const -> ::arisa::composition::Element;
 
 private:
-    /// A number of tenths, the way the language writes it.
-    auto tenths(int value) const -> std::string;
+    auto tenths(int value) const -> std::string { return tenths(value, *strings); }
 
     play::PictureAdvice advice;
     int kbps;

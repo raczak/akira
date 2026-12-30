@@ -34,6 +34,8 @@ private:
     auto routePicker(::arisa::composition::StateHandle<play::StreamProfile> chosen, bool legacy) const
         -> ::arisa::composition::Element;
     auto screenPicker(::arisa::composition::StateHandle<std::optional<play::Screen>> chosen) const -> ::arisa::composition::Element;
+    auto automaticSwitch() const -> ::arisa::composition::Element;
+    auto automaticWay(play::StreamProfile profile) const -> ::arisa::composition::Element;
     auto finish(const PictureOptions::Values& values, const SettingRows& rows) const -> ::arisa::composition::Element;
     auto renderer(const SettingRows& rows) const -> std::vector<::arisa::composition::Element>;
     auto size(const play::PictureProfile& profile) const -> ::arisa::composition::Element;

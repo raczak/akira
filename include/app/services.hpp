@@ -36,6 +36,7 @@ class PlatformFactory;
 }
 
 namespace akira::play {
+class AutoPicture;
 class ChiakiCore;
 class ControllerSettings;
 class LazySession;
@@ -68,6 +69,7 @@ struct Services {
     consoles::ConsoleSettings& consoleSettings;
     AppSettings& appSettings;
     consoles::HostCatalog& hosts;
+    play::AutoPicture& autoPicture;
     play::StreamState& streamState;
     network::CustomDns& dns;
     HttpPool& http;

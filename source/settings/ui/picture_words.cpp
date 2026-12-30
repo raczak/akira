@@ -23,11 +23,11 @@ PictureWords::PictureWords(const play::PictureProfile& picture, const app::Strin
 {
 }
 
-auto PictureWords::tenths(int value) const -> std::string
+auto PictureWords::tenths(int value, const app::Strings& strings) -> std::string
 {
     if (value % 10 == 0)
         return akira::text::format("{}", value / 10);
-    return akira::text::format("{}{}{}", value / 10, strings->text("akira/settings/decimal_mark"), value % 10);
+    return akira::text::format("{}{}{}", value / 10, strings.text("akira/settings/decimal_mark"), value % 10);
 }
 
 auto PictureWords::outcome() const -> std::string
