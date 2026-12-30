@@ -1,0 +1,47 @@
+{
+  "settings/language": {
+    "title": "Langue",
+    "body": "Langue de l’interface. Système suit la console. Relancez Akira pour appliquer le changement.",
+    "image": ""
+  },
+  "settings/connectionShowStages": {
+    "title": "Étapes de connexion",
+    "body": "Affiche le détail des étapes pendant la connexion, au lieu du seul écran d’attente.",
+    "image": ""
+  },
+  "settings/theme": {
+    "title": "Thème",
+    "body": "Couleurs de l’interface. Akira se ferme après un changement : relancez-le pour l’appliquer.",
+    "image": ""
+  },
+  "settings/version": {
+    "title": "Version",
+    "body": "Version installée. Touchez-la sept fois pour débloquer le menu avancé.",
+    "image": ""
+  },
+  "settings/wakingWait": {
+    "title": "Attente du réveil",
+    "body": "Durée pendant laquelle Akira continue d’essayer après avoir réveillé la console. Augmentez-la si votre console met longtemps à être prête.",
+    "image": ""
+  },
+  "settings/holepunchRetry": {
+    "title": "Nouveaux essais par Internet",
+    "body": "Essaie jusqu’à quatre fois de traverser le réseau, au lieu de s’arrêter au premier échec.",
+    "image": ""
+  },
+  "settings/requestIdrOnFecFailure": {
+    "title": "Redemander une image complète",
+    "body": "Demande une image complète quand une image perdue ne peut pas être reconstruite. La vidéo peut se figer un court instant.",
+    "image": ""
+  },
+  "settings/packetLossMax": {
+    "title": "Plafond des pertes annoncées",
+    "body": "Limite le taux de pertes annoncé à la console. Une valeur basse évite les fortes baisses de qualité, mais peut figer l’image sur un mauvais réseau.",
+    "image": ""
+  },
+  "settings/natType": {
+    "title": "Type de NAT",
+    "body": "Indique si cet appareil est joignable depuis Internet : type 1, 2 ou 3. Le type 3 peut empêcher de jouer par Internet.",
+    "image": ""
+  }
+}

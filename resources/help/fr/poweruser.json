@@ -1,0 +1,52 @@
+{
+  "settings/unlockBitrateMax": {
+    "title": "Débloquer le débit maximal",
+    "body": "Relève les débits proposés pour chaque définition. La console ne fournit pas forcément le débit choisi.",
+    "image": ""
+  },
+  "settings/ipcStats": {
+    "title": "Statistiques IPC",
+    "body": "Fournit les statistiques de la partie aux outils externes et à leur affichage.",
+    "image": ""
+  },
+  "settings/upnp": {
+    "title": "UPnP",
+    "body": "Demande au routeur d’ouvrir un port pour jouer par Internet. Si son adresse n’est pas publique, Akira utilise STUN à la place.",
+    "image": ""
+  },
+  "settings/portGuessing": {
+    "title": "Ports voisins",
+    "body": "Essaie d’autres ports pour traverser les réseaux stricts.",
+    "image": ""
+  },
+  "settings/portGuessingCount": {
+    "title": "Nombre de ports",
+    "body": "Combien de ports essayer.",
+    "image": ""
+  },
+  "settings/portGuessingSocks": {
+    "title": "Nombre de connexions de test",
+    "body": "Combien de connexions ouvrir pendant ces essais.",
+    "image": ""
+  },
+  "settings/autoReconnect": {
+    "title": "Reconnexion automatique",
+    "body": "Propose de reprendre une partie coupée quand vous revenez dans Akira.",
+    "image": ""
+  },
+  "settings/hideAccountName": {
+    "title": "Masquer le nom du compte",
+    "body": "Cache les noms et identifiants PSN dans Akira, pour partager des captures sans risque.",
+    "image": ""
+  },
+  "settings/runBenchmark": {
+    "title": "Lancer le test",
+    "body": "Mesure la vitesse de chiffrement GHASH de cette Switch.",
+    "image": ""
+  },
+  "settings/flushTrophyCache": {
+    "title": "Vider le cache des trophées",
+    "body": "Supprime les trophées gardés en mémoire. Akira les recharge au besoin.",
+    "image": ""
+  }
+}

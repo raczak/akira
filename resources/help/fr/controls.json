@@ -1,0 +1,37 @@
+{
+  "settings/sleepOnExit": {
+    "title": "Mise au repos en quittant",
+    "body": "Met la PlayStation en mode repos quand vous quittez une partie.",
+    "image": ""
+  },
+  "settings/connectedControllers": {
+    "title": "Manettes connectées",
+    "body": "Règle la sortie, la barre lumineuse, le retour haptique et les vibrations de chaque manette. Réveillez d’abord la manette pour qu’Akira la voie.",
+    "image": ""
+  },
+  "settings/buttonMapping": {
+    "title": "Attribution des boutons",
+    "body": "Ouvre l’écran qui permet de changer le rôle des boutons.",
+    "image": ""
+  },
+  "settings/touchpad": {
+    "title": "Pavé tactile",
+    "body": "Pendant une partie, l’écran tactile de la Switch sert de pavé tactile de DualSense.",
+    "image": ""
+  },
+  "settings/swipeGestures": {
+    "title": "Glissements",
+    "body": "Active ou désactive chaque direction de glissement. Un glissement envoie le geste correspondant à la console.",
+    "image": ""
+  },
+  "settings/rumbleSource": {
+    "title": "Source des vibrations",
+    "body": "Désactivé coupe les vibrations. Piste haptique les tire du signal haptique de la console. Vibrations du jeu joue celles demandées par le jeu.",
+    "image": ""
+  },
+  "settings/hapticIntensity": {
+    "title": "Intensité haptique",
+    "body": "Règle la force du retour haptique sur les manettes Switch.",
+    "image": ""
+  }
+}

@@ -14,6 +14,8 @@ namespace akira::settings::ui {
 
 class ConfigPage final : public ::arisa::composition::Component {
 public:
+    /// The scroll view clips the focus ring of the button without it.
+    static constexpr float ringMargin = 7.0F;
     static constexpr ::arisa::composition::StateKey<bool> revealed{ "config-revealed", false };
 
     ConfigPage(SettingsModel& model, const app::Strings& strings);

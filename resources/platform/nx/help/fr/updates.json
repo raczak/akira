@@ -1,0 +1,17 @@
+{
+  "settings/updateChannel": {
+    "title": "Canal de mise à jour",
+    "body": "Stable reçoit les versions finies. Version candidate ajoute les versions d’essai, réservées au menu avancé. Les versions de développement ne vérifient rien au lancement.",
+    "image": ""
+  },
+  "settings/autoCheckUpdates": {
+    "title": "Vérifier au lancement",
+    "body": "Au démarrage, au plus une fois par jour, Akira cherche une nouvelle version sur GitHub et vous prévient. Désactivé, vous vérifiez vous-même.",
+    "image": ""
+  },
+  "settings/checkForUpdates": {
+    "title": "Chercher une mise à jour",
+    "body": "Cherche maintenant sur GitHub la dernière version du canal choisi.",
+    "image": ""
+  }
+}

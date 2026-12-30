@@ -38,5 +38,6 @@
     "title": "Ver log de descoberta",
     "body": "Mostra a atividade de descoberta registrada, incluindo varreduras /24 de outras sub-redes e respostas dos consoles. Ative o Log de descoberta acima para registrar.",
     "image": ""
-  }
+  },
+  "settings/debugPadLog": { "title": "Registro dos controles e do menu", "body": "Inclui controles que entram e saem, a bateria deles e cada toque que abre o menu no jogo.", "image": "" }
 }

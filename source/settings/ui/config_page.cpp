@@ -77,11 +77,12 @@ auto ConfigPage::body(composition::Context& context) const -> composition::Eleme
             components::Image::SystemName{ reveal.get() ? "visibility_off" : "visibility" },
             [reveal] { reveal.set(!reveal.get()); })
             .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
-            .padding(theme::Edge::bottom, theme::Space{ 10.0F })
             .id(composition::ElementKey{ "config.reveal" }),
         components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                .spacing = theme::Space{ 2.0F } },
-            std::move(lines)))
+            std::move(lines))
+            .padding(theme::Edge::top, theme::Space{ 10.0F }))
+                                      .padding(theme::Edge::all, theme::Space{ ringMargin })
                                       .frame({ .max_width = composition::infinity, .alignment = composition::Alignment::leading }))
         .id(composition::ElementKey{ "config.lines" });
 }

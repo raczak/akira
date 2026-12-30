@@ -1,0 +1,42 @@
+{
+  "settings/companionPort": {
+    "title": "Port d’association",
+    "body": "Port sur lequel cette Switch attend l’application compagnon pour s’associer.",
+    "image": ""
+  },
+  "settings/pairBtn": {
+    "title": "Associer avec le compagnon",
+    "body": "Affiche un code à 4 chiffres et attend que l’application compagnon de l’ordinateur envoie votre compte PSN par le réseau.",
+    "image": ""
+  },
+  "settings/revealCredentials": {
+    "title": "Afficher les secrets",
+    "body": "Affiche en clair les identifiants et les jetons enregistrés sur cette page.",
+    "image": ""
+  },
+  "settings/psnAccountId": {
+    "title": "Identifiant de compte PSN",
+    "body": "L’identifiant de votre compte PlayStation Network.",
+    "image": ""
+  },
+  "settings/psnOnlineId": {
+    "title": "ID en ligne",
+    "body": "L’ID en ligne PSN lié à ce compte.",
+    "image": ""
+  },
+  "settings/clearPsnBtn": {
+    "title": "Effacer la connexion",
+    "body": "Supprime les jetons de connexion du profil actif. Les identifiants de compte et les consoles associées restent.",
+    "image": ""
+  },
+  "settings/refreshTokenBtn": {
+    "title": "Renouveler le jeton",
+    "body": "Renouvelle l’accès PSN à partir des informations enregistrées.",
+    "image": ""
+  },
+  "settings/trophiesEnabled": {
+    "title": "Afficher les trophées",
+    "body": "Activé, le bouton L ouvre les trophées de ce compte. Désactivé, la page des trophées disparaît.",
+    "image": ""
+  }
+}

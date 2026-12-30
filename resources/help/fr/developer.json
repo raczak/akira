@@ -1,0 +1,22 @@
+{
+  "settings/devFakeHosts": {
+    "title": "Fausses consoles",
+    "body": "Ajoute 20 fausses PS5 à la liste pour tester l’affichage. Ce ne sont pas de vraies consoles.",
+    "image": ""
+  },
+  "settings/devTakionVersion": {
+    "title": "Version du protocole Takion",
+    "body": "Force la version du protocole de lecture à distance. Laissez Auto sauf pour un test : une version incompatible peut empêcher de jouer.",
+    "image": ""
+  },
+  "settings/simulateUpdate": {
+    "title": "Simuler une mise à jour",
+    "body": "Demande un serveur de test et propose une fausse version 9.9.9. Choisir Mettre à jour la télécharge, la vérifie et l’installe depuis ce serveur.",
+    "image": ""
+  },
+  "settings/tlsVerifyProbe": {
+    "title": "Test des certificats TLS",
+    "body": "Vérifie que les certificats expirés, incorrects ou non fiables sont refusés. Le résultat va dans le journal.",
+    "image": ""
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "settings/enableFileLogging": {
+    "title": "Journal sur la carte SD",
+    "body": "Écrit dans /switch/akira/logs, dès l’activation. Il suffit pour comprendre la plupart des problèmes et ne ralentit pas la partie. Vos autres choix sont gardés si vous le coupez.",
+    "image": ""
+  },
+  "settings/debugPadLog": {
+    "title": "Journal des manettes et du menu",
+    "body": "Ajoute les manettes branchées ou perdues, leur batterie et chaque appui qui ouvre le menu en jeu. À activer si le menu ou une manette réagit mal.",
+    "image": ""
+  },
+  "settings/debugLwipLog": {
+    "title": "Journal du relais lwIP",
+    "body": "Ajoute le détail réseau du relais VPN. Très bavard : peut ralentir la partie.",
+    "image": ""
+  },
+  "settings/debugWireguardLog": {
+    "title": "Journal WireGuard",
+    "body": "Ajoute le détail du tunnel WireGuard. À activer si le VPN se coupe ou ne s’ouvre pas.",
+    "image": ""
+  },
+  "settings/debugRenderLog": {
+    "title": "Journal du rendu",
+    "body": "Note régulièrement l’état de l’affichage. Peut ralentir la partie.",
+    "image": ""
+  },
+  "settings/debugChiakiLog": {
+    "title": "Détail du journal chiaki",
+    "body": "Normal note la connexion, puis les alertes et les erreurs en jeu. Info garde plus d’informations. Débogage et Trace en ajoutent beaucoup et peuvent ralentir la partie.",
+    "image": ""
+  },
+  "settings/debugDiscoveryLog": {
+    "title": "Journal de la recherche",
+    "body": "Note la recherche des consoles, leurs réponses et les réveils. À activer si une console n’apparaît pas.",
+    "image": ""
+  },
+  "settings/debugFfmpegLog": {
+    "title": "Journal FFmpeg",
+    "body": "Ajoute les messages du décodeur vidéo. À activer si l’image se fige ou se déforme.",
+    "image": ""
+  },
+  "settings/openDiscoveryLog": {
+    "title": "Voir le journal de la recherche",
+    "body": "Affiche la recherche des consoles et leurs réponses, y compris sur les autres sous-réseaux. Activez d’abord le journal de la recherche.",
+    "image": ""
+  }
+}

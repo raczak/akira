@@ -56,6 +56,21 @@ TEST(help_catalog_loads_the_updates_help_a_platform_ships)
     CHECK(!help.body("settings/checkForUpdates").empty());
 }
 
+TEST(help_catalog_speaks_french_on_every_row)
+{
+    for (const char* directory : { "help", "platform/nx/help" })
+    {
+        const std::filesystem::path root = std::filesystem::path(AKIRA_RESOURCES_DIR) / directory;
+        const HelpCatalog base(root, "");
+        const HelpCatalog french(root, "fr");
+        const HelpCatalog alone(root / "fr", "");
+        CHECK(alone.size() == base.size());
+        CHECK(french.size() == base.size());
+    }
+    const HelpCatalog help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "help", "fr");
+    CHECK(help.title("settings/debugPadLog") == "Journal des manettes et du menu");
+}
+
 TEST(help_catalog_without_updates_help_still_loads_the_rest)
 {
     const HelpCatalog help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "help", "");

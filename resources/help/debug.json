@@ -6,5 +6,6 @@
   "settings/debugChiakiLog":    { "title": "Chiaki log detail", "body": "Normal records connection information, then warnings and errors during play. Info keeps informational traffic; Debug adds diagnostics; Trace also includes very high-volume packet detail.", "image": "" },
   "settings/debugDiscoveryLog": { "title": "Discovery log", "body": "Capture console discovery, subnet sweep, response, and wake activity.", "image": "" },
   "settings/debugFfmpegLog":    { "title": "ffmpeg log", "body": "Include FFmpeg decoder messages in the log.", "image": "" },
-  "settings/openDiscoveryLog":  { "title": "View discovery log", "body": "View captured discovery activity, including other-subnet /24 sweeps and console responses. Enable Discovery log above to capture it.", "image": "" }
+  "settings/openDiscoveryLog":  { "title": "View discovery log", "body": "View captured discovery activity, including other-subnet /24 sweeps and console responses. Enable Discovery log above to capture it.", "image": "" },
+  "settings/debugPadLog": { "title": "Controller and menu log", "body": "Include controllers that come and go, their battery, and every press that opens the in-game menu.", "image": "" }
 }

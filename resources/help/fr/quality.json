@@ -1,0 +1,87 @@
+{
+  "settings/localResolution": {
+    "title": "Définition locale",
+    "body": "Définition demandée sur le réseau de la maison. Les choix FSR demandent une image plus petite, puis l’agrandissent.",
+    "image": ""
+  },
+  "settings/localFps": {
+    "title": "Images par seconde en local",
+    "body": "Maximum demandé sur le réseau de la maison. La console peut en envoyer moins.",
+    "image": ""
+  },
+  "settings/localBitrate": {
+    "title": "Débit local",
+    "body": "Débit vidéo demandé sur le réseau de la maison, par pas de 500 kbps. La console peut fournir moins.",
+    "image": ""
+  },
+  "settings/remoteResolution": {
+    "title": "Définition par Internet",
+    "body": "Définition demandée pour jouer directement par Internet. Les choix FSR demandent une image plus petite, puis l’agrandissent.",
+    "image": ""
+  },
+  "settings/remoteFps": {
+    "title": "Images par seconde par Internet",
+    "body": "Maximum demandé pour jouer directement par Internet. La console peut en envoyer moins.",
+    "image": ""
+  },
+  "settings/remoteBitrate": {
+    "title": "Débit par Internet",
+    "body": "Débit vidéo demandé pour jouer directement par Internet, par pas de 500 kbps. La console peut fournir moins.",
+    "image": ""
+  },
+  "settings/vpnResolution": {
+    "title": "Définition par le VPN",
+    "body": "Définition demandée à travers le VPN d’Akira. Les choix FSR demandent une image plus petite, puis l’agrandissent.",
+    "image": ""
+  },
+  "settings/vpnFps": {
+    "title": "Images par seconde par le VPN",
+    "body": "Maximum demandé à travers le VPN d’Akira. La console peut en envoyer moins.",
+    "image": ""
+  },
+  "settings/vpnBitrate": {
+    "title": "Débit par le VPN",
+    "body": "Débit vidéo demandé à travers le VPN d’Akira, par pas de 500 kbps. La console peut fournir moins.",
+    "image": ""
+  },
+  "settings/enableDithering": {
+    "title": "Tramage",
+    "body": "Ajoute un bruit léger pour adoucir les bandes visibles dans les dégradés.",
+    "image": ""
+  },
+  "settings/ditheringStrength": {
+    "title": "Force du tramage",
+    "body": "Règle la quantité de bruit, de 1 à 10.",
+    "image": ""
+  },
+  "settings/rcasEnabled": {
+    "title": "Netteté RCAS",
+    "body": "Rend l’image plus nette en respectant les contrastes.",
+    "image": ""
+  },
+  "settings/rcasSharpness": {
+    "title": "Force de la netteté",
+    "body": "Règle la netteté par pas de 5 %. Une valeur haute peut accentuer les défauts de compression.",
+    "image": ""
+  },
+  "settings/zeroCopy": {
+    "title": "Vidéo sans copie",
+    "body": "Le décodeur écrit chaque image directement là où elle est affichée, sans la recopier. Désactivé par défaut : sur certaines consoles, l’écran est resté noir en jeu, sans cause connue pour l’instant.",
+    "image": ""
+  },
+  "settings/rendererChoice": {
+    "title": "Moteur d’affichage",
+    "body": "Choisit la technologie graphique d’Akira. Le changement s’applique au redémarrage d’Akira. Si drako3d ne démarre pas, Akira revient à Vulkan.",
+    "image": ""
+  },
+  "settings/streamProfile": {
+    "title": "Réglages pour",
+    "body": "Choisit la connexion concernée par ces réglages d’image : le réseau de la maison ou la lecture à distance par Internet.",
+    "image": ""
+  },
+  "settings/upscaleTarget": {
+    "title": "Agrandir vers",
+    "body": "Taille visée par FSR. Akira demande une image plus petite à la console et complète le reste. Sur Switch 2, 1440p et 2160p existent pour une télé 4K.",
+    "image": ""
+  }
+}
