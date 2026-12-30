@@ -314,7 +314,7 @@ auto AccountSection::confirmations(composition::Element screen, const AccountMod
         });
     return std::move(screen)
         .alert(strings->text("akira/settings/remove_profile"), std::move(removing),
-            [held, cancel = strings->text("akira/common/cancel"), remove = strings->text("akira/settings/remove_profile")] {
+            [held, cancel = strings->text("akira/common/cancel"), remove = strings->text("akira/common/delete")] {
                 return components::Group(components::Button(cancel, components::ButtonRole::cancel, [held] { held->dismissRemove(); }),
                     components::Button(remove, components::ButtonRole::destructive, [held] { held->confirmRemove(); }));
             },

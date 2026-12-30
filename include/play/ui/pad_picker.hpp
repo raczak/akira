@@ -17,7 +17,10 @@ namespace akira::play::ui {
 
 class PadPicker final : public ::arisa::composition::Component {
 public:
+    static const ::arisa::composition::StateKey<float> available;
     static constexpr float panelWidth = 1120.0F;
+    /// Left free on each side of the panel on a small screen.
+    static constexpr float screenMargin = 16.0F;
     static constexpr float maxCard = 300.0F;
     static constexpr float minCard = 148.0F;
     static constexpr float cardHeight = 252.0F;
@@ -35,7 +38,7 @@ public:
 
     auto body(::arisa::composition::Context& context) const -> ::arisa::composition::Element override;
 
-    static auto cardWidth(std::size_t pads) -> float;
+    static auto cardWidth(std::size_t pads, float panel) -> float;
 
 private:
     auto card(const CouchTable::Pad& pad, bool selected, float width) const -> ::arisa::composition::Element;

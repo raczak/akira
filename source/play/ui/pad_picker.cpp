@@ -8,8 +8,10 @@
 #include <arisa/components/shape_view.hpp>
 #include <arisa/components/spacer.hpp>
 #include <arisa/components/text.hpp>
+#include <arisa/components/view_that_fits.hpp>
 #include <arisa/components/vstack.hpp>
 #include <arisa/components/zstack.hpp>
+#include <arisa/composition/geometry_proxy.hpp>
 #include <arisa/provider/input/buttons.hpp>
 #include <arisa/theme/colour.hpp>
 #include <arisa/theme/colour_value.hpp>
@@ -22,6 +24,8 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -34,16 +38,18 @@ namespace composition = ::arisa::composition;
 namespace provider = ::arisa::provider;
 namespace theme = ::arisa::theme;
 
+const composition::StateKey<float> PadPicker::available{ "pad-picker-width", 0.0F };
+
 PadPicker::PadPicker(Couch& couch, const app::Strings& strings)
     : couch(&couch)
     , strings(&strings)
 {
 }
 
-auto PadPicker::cardWidth(std::size_t pads) -> float
+auto PadPicker::cardWidth(std::size_t pads, float panel) -> float
 {
     const float count = static_cast<float>(std::max<std::size_t>(pads, 1));
-    const float budget = (panelWidth - 140.0F) / count - cardSpacing;
+    const float budget = (panel - 140.0F) / count - cardSpacing;
     return std::clamp(budget, minCard, maxCard);
 }
 
@@ -89,8 +95,12 @@ auto PadPicker::battery(int level) -> composition::Element
 auto PadPicker::card(const CouchTable::Pad& pad, bool selected, float width) const -> composition::Element
 {
     std::vector<composition::Element> chips;
+    std::string listed;
     for (const PadChoice::Capability shown : PadChoice::capabilities(pad))
+    {
         chips.push_back(chip(capability(shown)));
+        listed += (listed.empty() ? "" : " \xc2\xb7 ") + capability(shown);
+    }
     std::vector<composition::Element> rows;
     rows.push_back(components::Image(pad.art)
                        .resizable()
@@ -98,7 +108,11 @@ auto PadPicker::card(const CouchTable::Pad& pad, bool selected, float width) con
                        .frame({ .width = artSide, .height = artSide }));
     rows.push_back(components::Text(pad.label).font(theme::Font::title3).line_limit(1));
     rows.push_back(components::Text(slotLine(pad)).font(theme::Font::caption).foreground_style(theme::ColourRole::secondary_label));
-    rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::space::xs }, std::move(chips)));
+    // Four pads on the small screen leave no room for chips side by side.
+    rows.push_back(composition::Element(components::ViewThatFits(composition::Axes::horizontal,
+        components::HStack(components::HStackOptions{ .spacing = theme::space::xs }, std::move(chips)),
+        components::Text(std::move(listed)).font(theme::Font::caption).foreground_style(theme::ColourRole::secondary_label).line_limit(2)))
+            .frame({ .max_width = width - 16.0F }));
     if (!pad.batteries.empty())
     {
         std::vector<composition::Element> cells;
@@ -119,7 +133,9 @@ auto PadPicker::body(composition::Context& context) const -> composition::Elemen
 {
     const Couch::View& view = context.read(couch->view());
     const Couch::Picker picker = view.picker.value_or(Couch::Picker{});
-    const float width = cardWidth(picker.pads.size());
+    const auto screen = context.state(available);
+    const float whole = screen.get() > 0.0F ? std::min(panelWidth, screen.get() - 2.0F * screenMargin) : panelWidth;
+    const float width = cardWidth(picker.pads.size(), whole);
     std::vector<composition::Element> cards;
     for (std::size_t index = 0; index < picker.pads.size(); ++index)
         cards.push_back(card(picker.pads[index], picker.selected == index, width));
@@ -136,7 +152,7 @@ auto PadPicker::body(composition::Context& context) const -> composition::Elemen
                 .frame({ .height = 280.0F, .max_width = composition::infinity }))
             .padding(theme::Insets{ .top = theme::Space{ 26.0F }, .leading = theme::Space{ 28.0F }, .bottom = theme::Space{ 22.0F },
                 .trailing = theme::Space{ 28.0F } })
-            .frame({ .width = panelWidth })
+            .frame({ .width = whole })
             .glass_panel(components::PanelRadius::large)
             .on_exit_command(strings->text("akira/common/back"), [held] { held->cancelPad(); })
             .id(composition::ElementKey{ "pad-picker" });
@@ -145,7 +161,10 @@ auto PadPicker::body(composition::Context& context) const -> composition::Elemen
             [held] { held->acceptPad(); });
     return std::move(panel)
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
-        .background(theme::ColourValue(theme::Colour::hex(0x000000)).opacity(scrim));
+        .background(theme::ColourValue(theme::Colour::hex(0x000000)).opacity(scrim))
+        .on_geometry_change(
+            std::type_identity<float>{}, [](const composition::GeometryProxy& proxy) { return proxy.size().width; },
+            [screen](const float& wide) { screen.set(wide); });
 }
 
 }

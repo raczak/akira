@@ -2001,6 +2001,46 @@ TEST(arisa_shot_couch_refused_seat)
     CHECK(shots.write("couch_refused"));
 }
 
+TEST(arisa_french_pad_picker_fits_with_every_pad)
+{
+    for (const std::size_t pads : { 1U, 2U, 3U, 4U })
+    {
+        Shots shots;
+        shots.speak("fr");
+        shots.seatCouch();
+        std::vector<akira::play::CouchTable::Pad>& listed = shots.table().listed;
+        while (listed.size() < pads)
+            listed.push_back(tests::FakeCouchTable::pad(static_cast<int>(listed.size()), "DualSense", akira::play::CouchTable::PadKind::PlayStation, true, true));
+        listed.resize(pads);
+        const auto now = akira::play::ui::Couch::Clock::now();
+        shots.couchModel().askPad(shots.table().pads(), now, [](akira::play::ui::Couch::Pick, std::optional<akira::play::PadId>) {});
+        shots.couchModel().tick(now);
+        REQUIRE(shots.start(shots.overVideo(akira::play::ui::PadPicker(shots.couchModel(), shots.text()))));
+        const std::optional<composition::Rect> panel = shots.areaOf("pad-picker");
+        REQUIRE(panel.has_value());
+        CHECK(panel->x >= 0.0F && panel->x + panel->width <= shots.viewportWidth());
+        CHECK(shots.write(std::format("fr_pads_{}", pads)));
+    }
+}
+
+TEST(arisa_french_account_questions_fit)
+{
+    Shots shots;
+    shots.speak("fr");
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(0));
+    shots.accountModel().askRemove(2);
+    REQUIRE(shots.settle());
+    CHECK(shots.write("fr_account_remove"));
+    shots.accountModel().dismissRemove();
+    shots.accountModel().askClear();
+    REQUIRE(shots.settle());
+    CHECK(shots.write("fr_account_clear"));
+}
+
 TEST(arisa_shot_couch_pad_picker)
 {
     Shots shots;

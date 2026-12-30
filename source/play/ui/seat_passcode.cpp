@@ -62,7 +62,8 @@ auto SeatPasscode::body(composition::Context& context) const -> composition::Ele
     rows.push_back(structure::PinField(length,
         composition::Binding<std::string>([typed] { return typed.get(); }, [typed](std::string value) { typed.set(std::move(value)); }),
         structure::PinField::Options{ .secure = true, .complete = submit })
-                       .id(composition::ElementKey{ "seat-passcode.field" }));
+                       .id(composition::ElementKey{ "seat-passcode.field" })
+                       .frame({ .max_width = composition::infinity }));
     rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::space::md }, components::Spacer(),
         components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel, cancel)
             .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
