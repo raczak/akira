@@ -53,8 +53,16 @@ void ServiceGraph::prepareProcess()
 void ServiceGraph::openLog()
 {
     developer_.applyChiakiLogVerbosity();
-    if (developer_.fileLogging())
+    developer_.followFileLogging([this](bool wanted) {
+        if (!wanted)
+        {
+            log::info("[LOG] the log on the SD card was turned off");
+            log::AppLog::close();
+            return;
+        }
         log::AppLog::open(log::LogFiles::appLogPath());
+        log::info("[LOG] akira {} ({}), logs: {}", AKIRA_VERSION_STRING, AKIRA_VERSION_COMMIT, developer_.loggingInWords());
+    });
     BootTrace::stage("log open");
     log::info("akira {} starting", AKIRA_VERSION_STRING);
 }

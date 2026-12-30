@@ -14,6 +14,8 @@ public:
 
     Health health() const;
     std::string meta() const;
+    /// How the stream is doing, for the logs.
+    std::string line() const;
 
 private:
     StreamStats stats;

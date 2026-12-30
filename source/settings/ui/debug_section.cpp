@@ -36,6 +36,8 @@ auto DebugSection::body(composition::Context& context) const -> composition::Ele
         &DeveloperSettings::setSilenceAllLogs));
     shown.push_back(flag("akira/settings/file_logging", "settings/enableFileLogging", &DeveloperSettings::fileLogging,
         &DeveloperSettings::setFileLogging));
+    shown.push_back(flag("akira/settings/pad_log", "settings/debugPadLog", &DeveloperSettings::padLog,
+        &DeveloperSettings::setPadLog));
     shown.push_back(flag("akira/settings/lwip_log", "settings/debugLwipLog", &DeveloperSettings::lwipLog,
         &DeveloperSettings::setLwipLog));
     shown.push_back(flag("akira/settings/wireguard_log", "settings/debugWireguardLog", &DeveloperSettings::wireguardLog,

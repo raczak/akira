@@ -41,6 +41,9 @@ public:
     TunnelControl(const TunnelControl&) = delete;
     TunnelControl& operator=(const TunnelControl&) = delete;
 
+    /// The state in a few words, for the logs. Never holds an address.
+    static auto describe(const Status& status) -> std::string;
+
     auto view() const -> const ::arisa::composition::Observable<Status>& { return state; }
 
     /// This console's address on the network it is on; empty when on none.
@@ -92,6 +95,7 @@ private:
     void drop();
     void close();
     void show(Reach reach);
+    void publish(Status next);
     auto sampled(bool connecting, Reach reach) const -> Status;
 
     app::UiDispatcher& dispatcher;

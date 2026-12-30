@@ -18,7 +18,7 @@ class NetworkSettings final : public settings::Section {
 public:
     static constexpr int minimumWakingWait = 30;
     static constexpr int maximumWakingWait = 180;
-    static constexpr int defaultWakingWait = 60;
+    static constexpr int defaultWakingWait = 90;
 
     using DnsListener = std::function<void(const std::vector<libchiaking::platform::IpAddress>&)>;
 

@@ -33,4 +33,15 @@ std::string StreamSummary::meta() const
     return uptime;
 }
 
+std::string StreamSummary::line() const
+{
+    std::string text = akira::text::format("{}: {:.0f} fps shown, {:.0f} received, {:.1f} of {} Mbps, loss {:.2f}% ({} packets, {} frames), "
+                                           "decode {:.1f} ms, jitter {:.1f} ms, {} dropped by the decoder",
+        meta(), stats.fps, stats.source_fps, stats.measured_bitrate_mbps, stats.requested_bitrate / 1000, stats.packet_loss_percent,
+        stats.packets_lost, stats.network_frames_lost, stats.decode_ms, stats.jitter_ms, stats.decoder_drops);
+    if (stats.rtt_valid)
+        text += akira::text::format(", round trip {:.0f} ms", stats.rtt_ms);
+    return text;
+}
+
 }

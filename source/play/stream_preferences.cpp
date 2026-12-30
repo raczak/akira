@@ -1,4 +1,5 @@
 #include "play/stream_preferences.hpp"
+#include "play/session_hold.hpp"
 #include "log/log.hpp"
 
 #include <algorithm>
@@ -104,6 +105,7 @@ auto StreamPreferences::tuned(play::PictureRequest picture, std::uint32_t takion
     preferences.developer = *developer;
     preferences.internet = *internet;
     preferences.waking_wait = std::chrono::seconds(networkSettings.wakingWaitSeconds());
+    preferences.in_use_wait = SessionHold::patience;
     return preferences;
 }
 

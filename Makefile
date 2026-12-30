@@ -63,6 +63,7 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/consoles/debug_consoles.cpp \
                       $(CURDIR)/source/play/connect_flow.cpp \
                       $(CURDIR)/source/play/connect_failure.cpp \
+                      $(CURDIR)/source/play/connect_words.cpp \
                       $(CURDIR)/source/play/stream_summary.cpp \
                       $(CURDIR)/source/play/stats_readout.cpp \
                       $(CURDIR)/source/play/diagnostics_history.cpp \
@@ -218,6 +219,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/pad_choice.cpp \
                 $(CURDIR)/source/play/seat_board.cpp \
                 $(CURDIR)/source/play/connect_failure.cpp \
+                $(CURDIR)/source/play/connect_words.cpp \
                 $(CURDIR)/source/play/connect_flow.cpp \
                 $(CURDIR)/source/play/session_ending.cpp \
                 $(CURDIR)/source/play/stream_route.cpp \

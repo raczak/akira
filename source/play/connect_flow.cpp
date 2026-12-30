@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "play/connect_failure.hpp"
+#include "play/session_hold.hpp"
 
 namespace akira::play {
 
@@ -77,8 +78,14 @@ void ConnectFlow::follow(const libchiaking::play::ConnectProgress& progress, Clo
 {
     {
         std::lock_guard<std::mutex> lock(stepMutex);
-        if (const Notice heard = noticeOf(progress); heard != Notice::None) {
-            if (waitingFor == Notice::None)
+        // A console that had to be woken, or that let a try past the session
+        // request, can only be holding a session of ours.
+        ours = ours || progress.step == libchiaking::play::ConnectStep::waking_console ||
+               stageOf(progress.step) >= ConnectionStage::Tuning || progress.step == libchiaking::play::ConnectStep::opening_control;
+        if (Notice heard = noticeOf(progress); heard != Notice::None) {
+            if (heard == Notice::Busy && ours)
+                heard = Notice::Closing;
+            if (waitingFor == Notice::None || held(heard) != held(waitingFor))
                 waitingSince = now;
             waitingFor = heard;
             current = static_cast<int>(ConnectionStage::Waking);
@@ -90,6 +97,11 @@ void ConnectFlow::follow(const libchiaking::play::ConnectProgress& progress, Clo
         waitingFor = Notice::None;
     }
     follow(progress.step, progress.reconnecting);
+}
+
+bool ConnectFlow::held(Notice notice)
+{
+    return notice == Notice::Busy || notice == Notice::Closing;
 }
 
 ConnectFlow::Notice ConnectFlow::notice() const
@@ -104,6 +116,7 @@ const char* ConnectFlow::noticeKey(Notice notice)
         case Notice::Waking: return "akira/connection/stage_waking";
         case Notice::NotAccepting: return "akira/connection/wait_not_accepting";
         case Notice::Busy: return "akira/connection/wait_busy";
+        case Notice::Closing: return "akira/connection/wait_closing";
         case Notice::Offline: return "akira/connection/wait_offline";
         case Notice::Unanswered:
         case Notice::None: break;
@@ -117,6 +130,7 @@ const char* ConnectFlow::detailKey(Notice notice)
         case Notice::Waking: return "akira/connection/wait_waking_detail";
         case Notice::NotAccepting: return "akira/connection/wait_not_accepting_detail";
         case Notice::Busy: return "akira/connection/wait_busy_detail";
+        case Notice::Closing: return "akira/connection/wait_closing_detail";
         case Notice::Offline: return "akira/connection/wait_offline_detail";
         case Notice::Unanswered:
         case Notice::None: break;
@@ -124,12 +138,13 @@ const char* ConnectFlow::detailKey(Notice notice)
     return "akira/connection/wait_unanswered_detail";
 }
 
-void ConnectFlow::restart(std::chrono::seconds chosen)
+void ConnectFlow::restart(std::chrono::seconds chosen, bool ourSession)
 {
     {
         std::lock_guard<std::mutex> lock(stepMutex);
         waitingFor = Notice::None;
         patience = chosen;
+        ours = ourSession;
     }
     current = static_cast<int>(ConnectionStage::Idle);
 }
@@ -178,7 +193,7 @@ ConnectFlow::Ring ConnectFlow::ring(Clock::time_point now) const
                     .total = stageCount,
                     .detailKey = detailKey(waitingFor),
                     .waited = static_cast<int>(std::chrono::duration_cast<std::chrono::seconds>(now - waitingSince).count()),
-                    .patience = static_cast<int>(patience.count())};
+                    .patience = static_cast<int>((held(waitingFor) ? SessionHold::patience : patience).count())};
     return Ring{.labelKey = labelKey(known),
                 .index = std::clamp(static_cast<int>(known), 1, stageCount),
                 .total = stageCount};

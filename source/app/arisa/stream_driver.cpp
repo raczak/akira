@@ -22,13 +22,14 @@
 #include "consoles/console_actions.hpp"
 #include "consoles/host.hpp"
 #include "consoles/host_catalog.hpp"
-#include "log/app_log.hpp"
 #include "log/log.hpp"
 #include "network/network_settings.hpp"
 #include "network/ui/tunnel_control.hpp"
 #include "network/wireguard_manager.hpp"
 #include "platform/factory.hpp"
 #include "play/connect_failure.hpp"
+#include "play/connect_words.hpp"
+#include "play/stream_summary.hpp"
 #include "play/input_manager.hpp"
 #include "play/lazy_session.hpp"
 #include "play/session.hpp"
@@ -144,8 +145,9 @@ void StreamDriver::start(consoles::Host& target)
     preparing.reset();
     if (connection || picker || fileLogQuestion || tunnelWait)
         return;
+    tunnelRestartsLeft = tunnelRestarts;
     discoveryHold.emplace(services.discoveryGate);
-    if (services.developer.fileLogging())
+    if (services.developer.slowsTheStream())
     {
         askAboutFileLogging(target);
         return;
@@ -186,10 +188,9 @@ void StreamDriver::fileLoggingAnswered(bool turnOff)
     consoles::Host* target = std::exchange(asking, nullptr);
     if (turnOff)
     {
-        services.developer.setFileLogging(false);
+        services.developer.quietDetails();
         services.store.save();
-        log::AppLog::close();
-        log::info("[ARISA] file logging turned off before connecting");
+        log::info("[ARISA] detailed logging turned off before connecting");
     }
     if (target)
         begin(*target);
@@ -369,12 +370,20 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
         return;
 
     play::Session& session = services.session.get();
+    throughTunnel = !target.isRemote() && services.wireGuard.isConnected();
+    const bool ourSession = sessionHold.holds(target.getHostName(), Clock::now());
+    if (ourSession)
+        handover = libchiaking::play::ConsoleHandover::just_left;
     const play::StreamRoute route(target.isRemote(), services.wireGuard.isConnected(), target.isPS5());
     services.streamState.setProfile(route.profile());
     session.setVolume(services.stream.volume());
 
     followConnectLog(target);
-    log::info("[ARISA] starting stream to {}", target.getHostName());
+    log::info("[ARISA] starting stream to {}: {}, {}, vpn {}, waking wait {}s, our last session {}", target.getHostName(),
+        target.isRemote() ? "over PSN" : throughTunnel ? "through the VPN" : "on the local network",
+        target.isAwake() ? "seen awake" : target.isStandby() ? "seen in rest mode" : "not seen",
+        network::ui::TunnelControl::describe(tunnel.view().get()), services.networkSettings.wakingWaitSeconds(),
+        ourSession ? "may still be open" : "is closed");
     if (!prepareController())
     {
         endAttempt();
@@ -406,13 +415,15 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     session.setStatsOverlayMode(overlayMode(services.stream.diagnostics().level));
     controls.showStats(session.getStatsOverlayMode());
     hud.restart(services.stream.diagnostics());
+    logPads();
     if (couch.table && couch.model)
     {
         controls.offerPlayers();
         controls.enablePlayers(true);
         couch.table->attach(connection, target.isPS5());
     }
-    flow.restart(std::chrono::seconds(services.networkSettings.wakingWaitSeconds()));
+    flow.restart(std::chrono::seconds(services.networkSettings.wakingWaitSeconds()), ourSession);
+    loggedNotice = play::ConnectFlow::Notice::None;
     model.connecting(target.getHostName());
 }
 
@@ -453,6 +464,39 @@ void StreamDriver::followTunnel()
     open(*held.target, held.handover);
 }
 
+auto StreamDriver::restartedForTunnel() -> bool
+{
+    // A connection keeps using the tunnel it was given: once that is gone
+    // neither a try nor a game can go on, and it is not reopened under them.
+    if (!throughTunnel || video == Video::starting || services.wireGuard.isConnected() || tunnelRestartsLeft <= 0)
+        return false;
+    --tunnelRestartsLeft;
+    log::warning("[ARISA] the VPN went away while {}; reopening it and starting again, {} left",
+        video == Video::shown ? "playing" : "connecting", tunnelRestartsLeft);
+    consoles::Host* const target = host;
+    connection->leave(false);
+    stop();
+    if (!target)
+        return true;
+    discoveryHold.emplace(services.discoveryGate);
+    open(*target, libchiaking::play::ConsoleHandover::just_left);
+    return true;
+}
+
+auto StreamDriver::withoutTunnel(const consoles::Host& target) const -> bool
+{
+    const network::ui::TunnelControl::Status& vpn = tunnel.view().get();
+    return !target.isRemote() && vpn.configured && !vpn.connected && !target.isAwake() && !target.isStandby();
+}
+
+auto StreamDriver::unreachableText(const consoles::Host* target) const -> std::optional<std::string>
+{
+    if (!target || !withoutTunnel(*target))
+        return std::nullopt;
+    return services.strings.text(tunnel.view().get().mode == network::TunnelMode::Manual ? "akira/connection/fail_vpn_off"
+                                                                                       : "akira/connection/fail_vpn_away");
+}
+
 auto StreamDriver::networkUse() const -> network::ui::TunnelControl::Use
 {
     using Use = network::ui::TunnelControl::Use;
@@ -465,6 +509,8 @@ void StreamDriver::tick()
 {
     if (couchVisible())
         couch.model->tick(Clock::now());
+    if (services.developer.padLog())
+        followPads();
     if (tunnelWait)
         followTunnel();
     if (!connection)
@@ -476,13 +522,18 @@ void StreamDriver::tick()
 
     if (video != Video::shown)
     {
-        model.stage(connectingProgress());
+        if (!restartedForTunnel())
+            model.stage(connectingProgress());
         return;
     }
 
+    if (restartedForTunnel())
+        return;
     if (!dock && !prompt && !passcode && !picker)
         followMenu();
     hud.sample();
+    if (Clock::now() >= healthAt)
+        logHealth();
     if (const std::optional<play::DiagnosticsAppearance> chosen = hud.follow())
         showDiagnostics(*chosen);
 
@@ -526,7 +577,40 @@ void StreamDriver::enterVideo()
         input->setScreenshotChord(services.appSettings.screenshotChord());
     if (!dock)
         hud.show();
+    healthAt = Clock::now() + healthEvery;
     log::info("[ARISA] video owns the screen; akira presents and the overlay is embedded");
+}
+
+void StreamDriver::logPads() const
+{
+    if (!couch.table)
+        return;
+    for (const play::CouchTable::Pad& pad : couch.table->pads())
+        log::info("[PADS] {} is \"{}\"{}{}, {:04X}:{:04X}, triggers {}, touchpad {}, motion {}", static_cast<std::uint32_t>(pad.id), pad.label,
+            pad.handheld ? ", handheld" : "", pad.primary ? ", player 1" : "", pad.vendor, pad.product, pad.triggers, pad.touchpad, pad.motion);
+}
+
+void StreamDriver::followPads()
+{
+    using namespace std::chrono_literals;
+    if (!couch.table || Clock::now() < padsAt)
+        return;
+    padsAt = Clock::now() + 1s;
+    std::vector<play::CouchTable::Pad> now = couch.table->pads();
+    if (now == loggedPads)
+        return;
+    loggedPads = std::move(now);
+    log::info("[PADS] {} connected", loggedPads.size());
+    logPads();
+    for (const play::CouchTable::Pad& pad : loggedPads)
+        for (const int level : pad.batteries)
+            log::info("[PADS] battery of {}: {}", static_cast<std::uint32_t>(pad.id), level);
+}
+
+void StreamDriver::logHealth()
+{
+    healthAt = Clock::now() + healthEvery;
+    log::info("[STREAM] {}", play::StreamSummary(services.session.get().getStreamStats()).line());
 }
 
 void StreamDriver::followMenu()
@@ -537,8 +621,13 @@ void StreamDriver::followMenu()
     const play::MenuHold::Clock::time_point now = play::MenuHold::Clock::now();
     const bool opens = menuHold.update(held, now, touched ? play::MenuHold::touchTime : play::MenuHold::buttonTime);
     showHold(touched ? 0.0F : menuHold.progress(now));
+    if (std::exchange(loggedHold, held) != held && services.developer.padLog())
+        log::info("[PADS] menu {} {}", touched ? "touch" : "buttons", held ? "held" : "released");
     if (opens)
+    {
+        log::info("[ARISA] the menu was asked for by {}", touched ? "touch" : "the controller");
         openDock();
+    }
 }
 
 void StreamDriver::showHold(float progress)
@@ -795,6 +884,10 @@ void StreamDriver::focusChanged(bool focused)
 
 void StreamDriver::stop()
 {
+    if (video == Video::shown)
+        logHealth();
+    if (connection && host)
+        sessionHold.left(host->getHostName(), Clock::now());
     confirmLeave.reset();
     loginPin.reset();
     stopConnectLog();
@@ -860,12 +953,10 @@ void StreamDriver::fail(const std::string& text, bool offerReconnect)
 
 void StreamDriver::onConnectProgress(const libchiaking::play::ConnectProgress& progress)
 {
-    log::info("[ARISA] connect progress: step {} attempt {}", static_cast<int>(progress.step), progress.attempt);
-    if (progress.wait && progress.previous_failure)
-        log::info("[ARISA] waiting before the next attempt: cause {} console quit {}",
-            progress.previous_failure->cause ? static_cast<int>(*progress.previous_failure->cause) : -1,
-            progress.previous_failure->console_quit ? static_cast<int>(*progress.previous_failure->console_quit) : -1);
+    log::info("[ARISA] connecting, {}", play::ConnectWords::of(progress));
     flow.follow(progress);
+    if (const play::ConnectFlow::Notice notice = flow.notice(); std::exchange(loggedNotice, notice) != notice)
+        log::info("[ARISA] the screen says: {}", play::ConnectWords::of(notice));
 }
 
 auto StreamDriver::failureKey(play::StreamLauncher::Failure failure) -> const char*
@@ -885,6 +976,7 @@ void StreamDriver::onPlaying()
 {
     flow.connected();
     sessionStarted = true;
+    tunnelRestartsLeft = tunnelRestarts;
     if (typedPin && host)
         consoles::ConsoleActions(services.hosts, services.store, services.accounts, services.developer, services.wireGuard,
             services.core)
@@ -907,7 +999,14 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
     const std::string reason = services.strings.text(ending.reasonKey());
     // Losing a game that was running is worth one press to get back, not a walk through the list.
     const bool wasPlaying = sessionStarted && !ending.duringConnect();
-    const std::string failure = ending.explained(services.strings.text(ending.connectFailureKey()));
+    const std::string_view failureKey = ending.connectFailureKey();
+    const std::optional<std::string> noWay =
+        failureKey == "akira/connection/fail_unreachable" || failureKey == "akira/connection/fail_still_waking"
+        ? unreachableText(host)
+        : std::nullopt;
+    const std::string failure = noWay ? *noWay : ending.explained(services.strings.text(failureKey));
+    log::info("[ARISA] the session is over {}: {}; vpn {}", ending.duringConnect() ? "before it played" : "after it played",
+        play::ConnectWords::of(outcome), network::ui::TunnelControl::describe(tunnel.view().get()));
     if (ending.verdict() == play::SessionEnding::Verdict::Reconnect)
     {
         log::info("[ARISA] the first login PIN was entered; reconnecting once");
@@ -942,6 +1041,7 @@ void StreamDriver::onRefused(const libchiaking::play::StartRefusal& refusal)
     if (!connection)
         return;
     const char* key = play::ConnectFailure::forRefusal(refusal.kind());
+    log::warning("[ARISA] the start was refused: {}", key);
     if (host && host->facts().primaryPs4)
         key = play::ConnectFailure::forPrimaryPs4(key);
     stop();
@@ -1027,6 +1127,10 @@ auto StreamDriver::connectingProgress() const -> play::ui::ConnectingScreen::Pro
 {
     play::ui::ConnectingScreen::Progress shown =
         play::ui::ConnectingScreen::progressOf(flow.ring(), host ? host->getHostName() : lastConsole, services.strings);
+    const play::ConnectFlow::Notice notice = flow.notice();
+    if ((notice == play::ConnectFlow::Notice::Waking || notice == play::ConnectFlow::Notice::Unanswered) && host && withoutTunnel(*host)
+        && tunnel.view().get().mode == network::TunnelMode::Manual)
+        shown.details = services.strings.text("akira/connection/wait_vpn_off_detail");
     if (connectLog)
     {
         shown.stages = false;

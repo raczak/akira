@@ -24,6 +24,7 @@
 #include "log/log_tail.hpp"
 #include "network/ui/tunnel_control.hpp"
 #include "play/connect_flow.hpp"
+#include "play/session_hold.hpp"
 #include "play/connection.hpp"
 #include "play/session_ending.hpp"
 #include "play/stream_launcher.hpp"
@@ -110,6 +111,9 @@ private:
 
     static constexpr std::size_t connectLogLines = 100;
     static constexpr std::chrono::seconds tunnelPatience{20};
+    static constexpr std::chrono::seconds healthEvery{30};
+    /// How many times one start may begin again because its tunnel went away.
+    static constexpr int tunnelRestarts = 3;
 
     struct TunnelWait {
         consoles::Host* target;
@@ -119,6 +123,9 @@ private:
 
     [[nodiscard]] auto waitsForTunnel(consoles::Host& host, libchiaking::play::ConsoleHandover handover) -> bool;
     void followTunnel();
+    [[nodiscard]] auto restartedForTunnel() -> bool;
+    auto withoutTunnel(const consoles::Host& target) const -> bool;
+    auto unreachableText(const consoles::Host* target) const -> std::optional<std::string>;
 
     void begin(consoles::Host& host);
     void askAboutFileLogging(consoles::Host& host);
@@ -142,6 +149,9 @@ private:
     void enterVideo();
     void followStage();
     void followMenu();
+    void logPads() const;
+    void followPads();
+    void logHealth();
     void showHold(float progress);
     void openDock(std::optional<play::StreamControls::Control> opening = std::nullopt);
     void closeDock();
@@ -175,6 +185,14 @@ private:
     std::optional<::arisa::runtime::OverlayHandle> holdHint;
     std::optional<::arisa::provider::DimmingInhibit> screenKeptOn;
     play::ConnectFlow flow;
+    play::SessionHold sessionHold;
+    Clock::time_point healthAt{};
+    bool loggedHold = false;
+    std::vector<play::CouchTable::Pad> loggedPads;
+    Clock::time_point padsAt{};
+    bool throughTunnel = false;
+    int tunnelRestartsLeft = tunnelRestarts;
+    play::ConnectFlow::Notice loggedNotice = play::ConnectFlow::Notice::None;
     std::shared_ptr<play::Connection> connection;
     std::optional<BackgroundWork::Pause> backgroundPause;
     std::optional<consoles::DiscoveryGate::Hold> discoveryHold;

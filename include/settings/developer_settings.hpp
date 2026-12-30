@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -42,7 +43,15 @@ public:
     void setUpdateServer(const std::string& server) { devUpdateServer = server; }
 
     bool fileLogging() const { return enableFileLogging && !silenced; }
-    void setFileLogging(bool enabled) { enableFileLogging = enabled; }
+    void setFileLogging(bool enabled);
+    /// Calls `follow` now and each time the log on the SD card starts or stops.
+    void followFileLogging(std::function<void(bool)> follow);
+    /// Whether the log on the SD card is detailed enough to slow a game down.
+    bool slowsTheStream() const;
+    /// Turns the detailed logs off; the log on the SD card goes on without them.
+    void quietDetails();
+    /// Which logs are on, in a few words.
+    std::string loggingInWords() const;
     bool silenceAllLogs() const { return silenced; }
     void setSilenceAllLogs(bool silence);
 
@@ -62,6 +71,9 @@ public:
     bool ffmpegLog() const { return debugFfmpegLog; }
     void setFfmpegLog(bool enabled) { debugFfmpegLog = enabled; }
 
+    bool padLog() const { return debugPadLog; }
+    void setPadLog(bool enabled) { debugPadLog = enabled; }
+
     void setCoreLog(log::CoreLog* log);
     void followStream(bool streaming);
 
@@ -75,6 +87,7 @@ private:
 
     void read(const toml::table& config);
     void updateCoreLog();
+    void updateFileLog();
 
     SettingsStore& store;
     log::CoreLog* coreLog = nullptr;
@@ -94,6 +107,9 @@ private:
     bool debugRenderLog = false;
     bool debugDiscoveryLog = false;
     bool debugFfmpegLog = false;
+    bool debugPadLog = false;
+    bool writesFile = false;
+    std::function<void(bool)> fileLogFollower;
 };
 
 }

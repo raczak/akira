@@ -82,7 +82,7 @@ wireguard_mode = "manual"
 
 [stream]
 auto_reconnect = false
-waking_wait = 90
+waking_wait = 120
 sleep_on_exit = true
 request_idr_on_fec_failure = false
 packet_loss_max = 0.125
@@ -112,6 +112,7 @@ render_log = true
 chiaki_log_level = "debug"
 discovery_log = true
 ffmpeg_log = true
+pad_log = true
 ipc_stats = true
 fake_hosts = true
 power_user_menu_unlocked = true
@@ -513,7 +514,7 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK_EQ(libchiaking::platform::to_string(network.customDnsServers()[1]), std::string("9.9.9.9"));
     CHECK_EQ(settings.dnsServers.size(), size_t{2});
     CHECK(!network.autoReconnect());
-    CHECK_EQ(network.wakingWaitSeconds(), 90);
+    CHECK_EQ(network.wakingWaitSeconds(), 120);
     CHECK(network.tunnelMode() == akira::network::TunnelMode::Manual);
     CHECK_EQ(network.companionPort(), 9090);
 
@@ -533,6 +534,7 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK(developer.renderLog());
     CHECK(developer.discoveryLog());
     CHECK(developer.ffmpegLog());
+    CHECK(developer.padLog());
 
     const auto& app = settings.app;
     CHECK_EQ(app.uiTheme(), std::string("glass"));

@@ -2,6 +2,8 @@
 
 #include "play/connect_failure.hpp"
 #include "play/connect_flow.hpp"
+#include "play/connect_words.hpp"
+#include "play/session_hold.hpp"
 
 #include <string>
 
@@ -66,7 +68,7 @@ TEST(connect_flow_names_what_it_waits_for_until_a_try_gets_through)
     CHECK_EQ(ring.waited, 25);
 
     flow.follow(waiting(ConnectStep::finding_console, EndReason::Cause::session_request_in_use), began + seconds(26));
-    CHECK(flow.notice() == Notice::Busy);
+    CHECK(flow.notice() == Notice::Closing);
     flow.follow(waiting(ConnectStep::finding_console, EndReason::Cause::session_request_timeout), began + seconds(28));
     CHECK(flow.notice() == Notice::Unanswered);
 
@@ -74,6 +76,70 @@ TEST(connect_flow_names_what_it_waits_for_until_a_try_gets_through)
     CHECK(flow.notice() == Notice::None);
     CHECK(flow.stage() == ConnectionStage::Tuning);
     CHECK(flow.ring(began + seconds(31)).detailKey == nullptr);
+}
+
+TEST(connect_flow_tells_our_own_open_session_from_another_player)
+{
+    using libchiaking::play::AttemptFailure;
+    using libchiaking::play::ConnectProgress;
+    using libchiaking::play::EndReason;
+    using libchiaking::progress::Wait;
+    using libchiaking::progress::WaitReason;
+    using std::chrono::seconds;
+    using Notice = ConnectFlow::Notice;
+    const auto began = ConnectFlow::Clock::time_point{} + seconds(100);
+    ConnectProgress inUse{.step = ConnectStep::finding_console};
+    inUse.wait = Wait{WaitReason::connection_retry, seconds(5)};
+    inUse.previous_failure = AttemptFailure{.cause = EndReason::Cause::session_request_in_use};
+
+    ConnectFlow stranger;
+    stranger.restart(seconds(60));
+    stranger.follow(ConnectProgress{.step = ConnectStep::requesting_session}, began);
+    stranger.follow(inUse, began + seconds(1));
+    CHECK(stranger.notice() == Notice::Busy);
+
+    ConnectFlow secondPress;
+    secondPress.restart(seconds(60), true);
+    secondPress.follow(inUse, began);
+    CHECK(secondPress.notice() == Notice::Closing);
+
+    // The console was woken, let a try in, then holds on to it: the time shown starts over.
+    ConnectFlow halfOpen;
+    halfOpen.restart(seconds(60));
+    ConnectProgress waking{.step = ConnectStep::waking_console};
+    waking.wait = Wait{WaitReason::console_waking, seconds(2)};
+    waking.previous_failure = AttemptFailure{.cause = EndReason::Cause::session_request_timeout};
+    halfOpen.follow(waking, began);
+    halfOpen.follow(ConnectProgress{.step = ConnectStep::opening_control, .attempt = 9}, began + seconds(26));
+    halfOpen.follow(inUse, began + seconds(40));
+    const ConnectFlow::Ring ring = halfOpen.ring(began + seconds(52));
+    CHECK_EQ(std::string(ring.labelKey), std::string("akira/connection/wait_closing"));
+    CHECK_EQ(ring.waited, 12);
+    CHECK_EQ(ring.patience, static_cast<int>(akira::play::SessionHold::patience.count()));
+}
+
+TEST(session_hold_remembers_the_last_console_for_a_while)
+{
+    using akira::play::SessionHold;
+    using std::chrono::seconds;
+    const auto now = SessionHold::Clock::time_point{} + seconds(1000);
+    SessionHold hold;
+    CHECK(!hold.holds("PS5", now));
+    hold.left("PS5", now);
+    CHECK(hold.holds("PS5", now + seconds(60)));
+    CHECK(!hold.holds("PS4", now + seconds(60)));
+    CHECK(!hold.holds("PS5", now + SessionHold::patience));
+}
+
+TEST(connect_words_say_what_happened)
+{
+    using akira::play::ConnectWords;
+    libchiaking::play::ConnectProgress progress{.step = ConnectStep::requesting_session, .attempt = 4};
+    CHECK_EQ(ConnectWords::of(progress), std::string("attempt 4: requesting session"));
+    progress.wait = libchiaking::progress::Wait{libchiaking::progress::WaitReason::connection_retry, std::chrono::seconds(5)};
+    progress.previous_failure = libchiaking::play::AttemptFailure{.cause = libchiaking::play::EndReason::Cause::session_request_in_use};
+    CHECK_EQ(ConnectWords::of(progress), std::string("attempt 4: requesting session, waiting before the next try; "
+                                                    "last try ended with \"session request in use\""));
 }
 
 TEST(connect_flow_follows_core_steps)

@@ -2,6 +2,8 @@
 #include "settings/settings_store.hpp"
 #include "log/core_log.hpp"
 
+#include <utility>
+
 namespace akira::settings {
 
 DeveloperSettings::DeveloperSettings(SettingsStore& store)
@@ -42,6 +44,8 @@ void DeveloperSettings::read(const toml::table& config)
         debugDiscoveryLog = *val;
     if (auto val = debug["ffmpeg_log"].value<bool>())
         debugFfmpegLog = *val;
+    if (auto val = debug["pad_log"].value<bool>())
+        debugPadLog = *val;
     if (auto val = debug["ipc_stats"].value<bool>())
         ipcStats = *val;
     if (auto val = debug["fake_hosts"].value<bool>())
@@ -74,6 +78,7 @@ void DeveloperSettings::write(toml::table& config) const
         debug().insert("chiaki_log_level", textOf(verbosity));
     if (debugDiscoveryLog) debug().insert("discovery_log", true);
     if (debugFfmpegLog) debug().insert("ffmpeg_log", true);
+    if (debugPadLog) debug().insert("pad_log", true);
     if (ipcStats) debug().insert("ipc_stats", true);
     if (devFakeHosts) debug().insert("fake_hosts", true);
     if (devLoadingPreview) debug().insert("loading_preview", true);
@@ -95,6 +100,57 @@ void DeveloperSettings::setSilenceAllLogs(bool silence)
 {
     silenced = silence;
     applyChiakiLogVerbosity();
+    updateFileLog();
+}
+
+void DeveloperSettings::setFileLogging(bool enabled)
+{
+    enableFileLogging = enabled;
+    updateFileLog();
+}
+
+void DeveloperSettings::followFileLogging(std::function<void(bool)> follow)
+{
+    fileLogFollower = std::move(follow);
+    writesFile = false;
+    updateFileLog();
+}
+
+void DeveloperSettings::updateFileLog()
+{
+    if (!fileLogFollower || writesFile == fileLogging())
+        return;
+    writesFile = fileLogging();
+    fileLogFollower(writesFile);
+}
+
+bool DeveloperSettings::slowsTheStream() const
+{
+    return fileLogging() && (chiakiDebugLogging() || debugLwipLog || debugRenderLog);
+}
+
+void DeveloperSettings::quietDetails()
+{
+    debugLwipLog = false;
+    debugRenderLog = false;
+    if (chiakiDebugLogging())
+        setChiakiLogVerbosity(ChiakiLogVerbosity::Normal);
+}
+
+std::string DeveloperSettings::loggingInWords() const
+{
+    std::string text = std::string("chiaki ") + textOf(verbosity);
+    const auto add = [&text](bool on, const char* name) {
+        if (on)
+            text += std::string(", ") + name;
+    };
+    add(debugPadLog, "controllers");
+    add(debugWireguardLog, "wireguard");
+    add(debugDiscoveryLog, "search");
+    add(debugLwipLog, "lwip");
+    add(debugRenderLog, "rendering");
+    add(debugFfmpegLog, "ffmpeg");
+    return text;
 }
 
 void DeveloperSettings::setChiakiLogVerbosity(ChiakiLogVerbosity value)

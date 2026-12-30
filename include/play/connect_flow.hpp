@@ -17,7 +17,8 @@ public:
     static constexpr int stageCount = 6;
     using Clock = std::chrono::steady_clock;
 
-    enum class Notice { None, Waking, NotAccepting, Busy, Unanswered, Offline };
+    /// Closing is Busy with a session of ours: the console has not let go of it yet.
+    enum class Notice { None, Waking, NotAccepting, Busy, Closing, Unanswered, Offline };
 
     struct Ring {
         std::string label;
@@ -37,7 +38,8 @@ public:
     void follow(const libchiaking::play::ConnectProgress& progress, Clock::time_point now = Clock::now());
     static Notice noticeOf(const libchiaking::play::ConnectProgress& progress);
     Notice notice() const;
-    void restart(std::chrono::seconds patience = {});
+    /// @param ourSession Whether this app had a session with the console a moment ago.
+    void restart(std::chrono::seconds patience = {}, bool ourSession = false);
     void connected();
     ConnectionStage stage() const;
 
@@ -54,6 +56,8 @@ public:
     [[nodiscard]] bool dismiss();
 
 private:
+    /// Whether the console is waited for because a session is still open on it.
+    static bool held(Notice notice);
     static const char* noticeKey(Notice notice);
     static const char* detailKey(Notice notice);
 
@@ -66,6 +70,7 @@ private:
     Notice waitingFor = Notice::None;
     Clock::time_point waitingSince{};
     std::chrono::seconds patience{};
+    bool ours = false;
     std::atomic<bool> done{false};
     std::atomic<bool> wasCancelled{false};
     std::atomic<bool> failureShown{false};

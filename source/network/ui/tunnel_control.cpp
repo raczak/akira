@@ -1,6 +1,7 @@
 #include "network/ui/tunnel_control.hpp"
 
 #include "app/ui_dispatcher.hpp"
+#include "log/log.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -39,14 +40,40 @@ auto TunnelControl::sampled(bool connecting, Reach reach) const -> Status
     };
 }
 
+auto TunnelControl::describe(const Status& status) -> std::string
+{
+    if (!status.configured)
+        return "not set up";
+    std::string text = status.mode == TunnelMode::Automatic ? "automatic" : "manual";
+    text += status.connected ? ", open" : status.connecting ? ", opening" : ", closed";
+    switch (status.reach)
+    {
+        case Reach::Unmanaged: break;
+        case Reach::Offline: text += ", no network"; break;
+        case Reach::Looking: text += ", looking for a console nearby"; break;
+        case Reach::Home: text += ", at home"; break;
+        case Reach::Opening: text += ", going through the tunnel"; break;
+        case Reach::Away: text += ", away from home"; break;
+        case Reach::Unreachable: text += ", home out of reach"; break;
+    }
+    return text;
+}
+
+void TunnelControl::publish(Status next)
+{
+    if (std::string now = describe(next), before = describe(state.get()); now != before)
+        log::info("[VPN] {}{}{}", now, next.error.empty() ? "" : "; ", next.error);
+    state.set(std::move(next));
+}
+
 void TunnelControl::refresh()
 {
-    state.set(sampled(state.get().connecting, state.get().reach));
+    publish(sampled(state.get().connecting, state.get().reach));
 }
 
 void TunnelControl::show(Reach reach)
 {
-    state.set(sampled(state.get().connecting, reach));
+    publish(sampled(state.get().connecting, reach));
 }
 
 void TunnelControl::connect()
@@ -60,6 +87,7 @@ void TunnelControl::choose(TunnelMode mode)
 {
     if (tunnel.mode() == mode)
         return;
+    log::info("[VPN] the player chose {} mode", mode == TunnelMode::Automatic ? "automatic" : "manual");
     tunnel.setMode(mode);
     drop();
     wanted = tunnel.connected();
@@ -115,6 +143,7 @@ void TunnelControl::tick(std::chrono::steady_clock::time_point now, std::chrono:
     checkedWall = wall;
     if (woke)
     {
+        log::info("[VPN] back from sleep, checking the network again");
         holds = true;
         quickTriesLeft = quickTries;
         retryAt = now;
@@ -130,6 +159,7 @@ void TunnelControl::tick(std::chrono::steady_clock::time_point now, std::chrono:
     if (std::string address = tunnel.localAddress(); address != network)
     {
         network = std::move(address);
+        log::info("[VPN] {}", network.empty() ? "the network is gone" : first ? "on a network" : "the network changed");
         decide = automatic();
         quickTriesLeft = quickTries;
         if (!first && !decide && !network.empty())
@@ -250,7 +280,7 @@ void TunnelControl::run(Job job)
     dropped = std::make_shared<std::atomic<bool>>(false);
     settledAt = {};
     const Reach before = state.get().reach;
-    state.set(sampled(true, job.quiet ? before : job.look ? Reach::Looking : Reach::Opening));
+    publish(sampled(true, job.quiet ? before : job.look ? Reach::Looking : Reach::Opening));
     dispatcher.runOnWorker([this, &ui = dispatcher, &link = tunnel, guard = alive, given = dropped, job,
                                look = job.look ? tunnel.homeLook() : Tunnel::HomeLook()] {
         if (job.reopening)
@@ -284,7 +314,7 @@ void TunnelControl::finished(Outcome outcome, bool wasDropped)
     {
         if (outcome == Outcome::Open)
             close();
-        state.set(sampled(false, before.reach));
+        publish(sampled(false, before.reach));
         return;
     }
     quiet = false;
@@ -299,7 +329,7 @@ void TunnelControl::finished(Outcome outcome, bool wasDropped)
     Reach reach = Reach::Unmanaged;
     if (automatic())
         reach = outcome == Outcome::Home ? Reach::Home : outcome == Outcome::Open ? Reach::Opening : Reach::Unreachable;
-    state.set(sampled(false, reach));
+    publish(sampled(false, reach));
 }
 
 void TunnelControl::drop()
