@@ -488,19 +488,26 @@ public:
         return focusedWithin(key);
     }
 
-    /// Whether the accent colour is drawn there, `up` points above the bottom of the element.
+    /// Whether the accent colour is drawn there, about `up` points above the bottom of the element: a scrolled page moves by parts of a point.
     auto accentAt(std::string_view key, float share, float up) -> bool
     {
         const std::optional<composition::Rect> row = areaOf(key);
         const auto image = providers.gpu().capture();
         if (!row || !image)
             return false;
-        const provider::PixelPoint at
-            = pixel(composition::Point{ .x = row->x + row->width * share, .y = row->y + row->height - up });
-        const std::size_t first
-            = (static_cast<std::size_t>(at.y) * image->width() + static_cast<std::size_t>(at.x)) * 4;
-        const auto channel = [&](std::size_t index) { return static_cast<int>(image->pixels()[first + index]); };
-        return channel(2) > 200 && channel(0) < 60;
+        for (const float off : { 0.0F, 1.0F, -1.0F, 2.0F, -2.0F })
+        {
+            const provider::PixelPoint at
+                = pixel(composition::Point{ .x = row->x + row->width * share, .y = row->y + row->height - up - off });
+            if (at.x < 0 || at.y < 0 || static_cast<std::uint32_t>(at.x) >= image->width() || static_cast<std::uint32_t>(at.y) >= image->height())
+                continue;
+            const std::size_t first
+                = (static_cast<std::size_t>(at.y) * image->width() + static_cast<std::size_t>(at.x)) * 4;
+            const auto channel = [&](std::size_t index) { return static_cast<int>(image->pixels()[first + index]); };
+            if (channel(2) > 200 && channel(0) < 60)
+                return true;
+        }
+        return false;
     }
 
     auto tunnelStatus() const { return tunnelControl.view().get(); }
@@ -2710,6 +2717,8 @@ TEST(arisa_slider_draws_its_value_and_edits_the_route_shown)
     const auto bitrate = [&](akira::play::StreamProfile which) { return shots.pictureOptions().profile(which).bitrate(); };
     const int local = bitrate(akira::play::StreamProfile::Local);
     const int vpn = bitrate(akira::play::StreamProfile::Vpn);
+    REQUIRE(shots.reach("picture.bitrate"));
+    REQUIRE(shots.settle());
     CHECK(!shots.accentAt("picture.bitrate", 0.9F, 13.0F));
     REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.97F));
     REQUIRE(shots.settle(60));
@@ -2717,9 +2726,13 @@ TEST(arisa_slider_draws_its_value_and_edits_the_route_shown)
     CHECK(shots.accentAt("picture.bitrate", 0.9F, 13.0F));
     const int raised = bitrate(akira::play::StreamProfile::Local);
 
+    REQUIRE(shots.reach("picture.route"));
+    REQUIRE(shots.settle());
     REQUIRE(shots.slide("picture.route", 0.9F, 0.9F));
     REQUIRE(shots.settle(60));
     CHECK(shots.write("slider_other_route"));
+    REQUIRE(shots.reach("picture.bitrate"));
+    REQUIRE(shots.settle());
     REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.97F));
     CHECK_EQ(bitrate(akira::play::StreamProfile::Local), raised);
     CHECK(bitrate(akira::play::StreamProfile::Vpn) != vpn);
