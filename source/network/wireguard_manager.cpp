@@ -42,6 +42,11 @@ WireGuardManager::WireGuardManager(const settings::DeveloperSettings& developer,
 
 WireGuardManager::~WireGuardManager() {
     disconnect();
+    {
+        // A connect on a worker still uses this object until it has given up.
+        std::unique_lock<std::mutex> lock(mutex);
+        settled.wait(lock, [this] { return !connecting; });
+    }
     wg_thread_set_affinity_cb(nullptr, nullptr);
     libchiaking::memory::secure_zero(std::span(&config, 1));
     libraryLogSettings.store(nullptr, std::memory_order_release);
@@ -309,6 +314,12 @@ bool WireGuardManager::connect() {
         failure = "Failed to initialize tunnel";
         log::error("WG: wg_init failed");
     } else {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            opening = &*handshaking;
+            if (abandoned)
+                opening->cancel();
+        }
         log::info("WG: wg_init succeeded, calling wg_connect");
         if (const auto linked = handshaking->connect(); !linked) {
             failure = akira::text::format("Handshake failed: {}", linked.error());
@@ -334,7 +345,9 @@ bool WireGuardManager::connect() {
     }
 
     std::lock_guard<std::mutex> lock(mutex);
+    opening = nullptr;
     connecting = false;
+    settled.notify_all();
     if (opened && abandoned) {
         log::info("WG: disconnected while connecting; dropping the new tunnel");
         opened->stop();
@@ -342,7 +355,7 @@ bool WireGuardManager::connect() {
         return false;
     }
     if (!opened) {
-        lastError = std::move(failure);
+        lastError = abandoned ? std::string() : std::move(failure);
         return false;
     }
     tunnel = std::move(handshaking);
@@ -356,8 +369,11 @@ bool WireGuardManager::connect() {
 void WireGuardManager::disconnect() {
     {
         std::lock_guard<std::mutex> lock(mutex);
-        if (connecting)
+        if (connecting) {
             abandoned = true;
+            if (opening)
+                opening->cancel();
+        }
     }
     close();
 }

@@ -3,7 +3,7 @@
 	url = https://github.com/marzer/tomlplusplus.git
 [submodule "library/switch-wireguard"]
 	path = library/switch-wireguard
-	url = https://github.com/xlanor/wg-nx.git
+	url = https://github.com/raczak/wg-nx.git
 [submodule "library/lwip"]
 	path = library/lwip
 	url = https://github.com/lwip-tcpip/lwip.git

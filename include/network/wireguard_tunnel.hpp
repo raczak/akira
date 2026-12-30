@@ -61,11 +61,19 @@ public:
 
     auto handle() noexcept -> WgTunnel& { return *held; }
 
-    /// Whether the session still has keys. The library wipes them after nine
-    /// minutes without a handshake and never asks for new ones.
-    auto alive() const noexcept -> bool { return wg_get_session_index(held) != 0; }
+    /// Makes a connect in progress on another thread give up at once.
+    void cancel() const noexcept { wg_cancel(held); }
+
+    /// Whether the far end still answers. Keys alone prove nothing: the library
+    /// keeps them for nine minutes after the last answer.
+    auto alive() const noexcept -> bool
+    {
+        return wg_get_session_index(held) != 0 && wg_get_unanswered(held) < unansweredLimit;
+    }
 
 private:
+    static constexpr int unansweredLimit = 3;
+
     explicit WireGuardTunnel(WgTunnel* opened) : held(opened) {}
 
     void release() noexcept

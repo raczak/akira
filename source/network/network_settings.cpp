@@ -33,6 +33,8 @@ void NetworkSettings::read(const toml::table& config)
         setPortGuessingSocks(static_cast<int>(*val));
     if (auto val = network["upnp"].value<bool>())
         upnp = *val;
+    if (auto val = network["wireguard_at_launch"].value<bool>())
+        openTunnel = *val;
     if (auto val = network["discovery_subnets"].value<std::string>())
         subnets = *val;
     if (auto val = network["custom_dns"].value<std::string>()) {
@@ -58,6 +60,7 @@ void NetworkSettings::write(toml::table& config) const
     network.insert("port_guessing_count", guessCount);
     network.insert("port_guessing_socks", guessSocks);
     network.insert("upnp", upnp);
+    if (openTunnel) network.insert("wireguard_at_launch", true);
     if (!subnets.empty()) network.insert("discovery_subnets", subnets);
     if (!dnsServers.empty()) network.insert("custom_dns", CustomDns::formatServers(dnsServers));
     network.insert("companion_port", companion);

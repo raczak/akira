@@ -197,7 +197,7 @@ void App::buildScreens()
     BootTrace::stage("arisa couch");
     buildCouch();
     BootTrace::stage("arisa stream driver");
-    driver = std::make_shared<StreamDriver>(services, *stage, *window, model, notices, *controls, *picture, *sound, *mapping,
+    driver = std::make_shared<StreamDriver>(services, *stage, *window, model, notices, *controls, *picture, *sound, *mapping, *tunnelControl,
         StreamDriver::Couch{ .table = couchBridge ? &*couchBridge : nullptr, .model = couch ? &*couch : nullptr },
         [this] {
             if (consoleOperations)
@@ -371,7 +371,7 @@ bool App::frame()
         trophyModel->tick(now);
     model.tick(now);
     if (tunnelControl)
-        tunnelControl->tick(now, std::chrono::system_clock::now(), model.view().get().phase != ShellModel::Phase::Home);
+        tunnelControl->tick(now, std::chrono::system_clock::now(), driver && driver->active());
     return quitting || model.view().get().exitConfirmed || !appletMainLoop();
 }
 

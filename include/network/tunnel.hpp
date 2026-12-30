@@ -11,13 +11,14 @@ public:
     virtual auto configured() const -> bool = 0;
     /// Whether the tunnel can carry traffic now.
     virtual auto connected() const -> bool = 0;
-    /// Whether an open tunnel ran out of keys and will not come back by itself.
-    virtual auto lost() const -> bool = 0;
     virtual auto address() const -> std::string = 0;
     virtual auto lastError() const -> std::string = 0;
     virtual auto connect() -> bool = 0;
     virtual void disconnect() = 0;
     virtual void restartSearch() = 0;
+    /// Whether to open it as soon as the app starts.
+    virtual auto opensAtLaunch() const -> bool = 0;
+    virtual void setOpensAtLaunch(bool enabled) = 0;
 };
 
 }

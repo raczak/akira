@@ -2,6 +2,7 @@
 #define AKIRA_WIREGUARD_MANAGER_HPP
 
 #include <string>
+#include <condition_variable>
 #include <mutex>
 #include <atomic>
 #include <memory>
@@ -45,7 +46,7 @@ public:
     void disconnect();
     /// Whether the tunnel is open and still has a session.
     bool isConnected() const;
-    /// Whether the tunnel is open but its session died: only a new connect revives it.
+    /// Whether the tunnel is open but its far end stopped answering, or its keys are gone.
     bool isLost() const;
     std::string getTunnelIP() const;
     std::string getLastError() const;
@@ -76,6 +77,7 @@ private:
     bool configLoaded = false;
     bool connecting = false;
     bool abandoned = false;
+    const WireGuardTunnel* opening = nullptr;
     std::atomic<bool> connected{false};
     mutable std::atomic<bool> lost{false};
     std::string lastError;
@@ -83,6 +85,7 @@ private:
     std::vector<RoutingNetworkProvider::Prefix> allowedIps;
     std::shared_ptr<TunnelStack> stack;
     mutable std::mutex mutex;
+    std::condition_variable settled;
 };
 
 }

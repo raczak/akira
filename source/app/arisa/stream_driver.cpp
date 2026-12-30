@@ -25,6 +25,7 @@
 #include "log/app_log.hpp"
 #include "log/log.hpp"
 #include "network/network_settings.hpp"
+#include "network/ui/tunnel_control.hpp"
 #include "network/wireguard_manager.hpp"
 #include "platform/factory.hpp"
 #include "play/connect_failure.hpp"
@@ -56,7 +57,8 @@ namespace runtime = ::arisa::runtime;
 
 StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier,
     settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture, settings::ui::SoundOptions& sound,
-    play::ui::Mapping& mapping, Couch couch, std::function<void()> ended)
+    play::ui::Mapping& mapping, network::ui::TunnelControl& tunnel, Couch couch,
+    std::function<void()> ended)
     : services(services)
     , stage(stage)
     , window(window)
@@ -65,6 +67,7 @@ StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& windo
     , picture(picture)
     , sound(sound)
     , mapping(mapping)
+    , tunnel(tunnel)
     , couch(couch)
     , notifier(notifier)
     , ended(std::move(ended))
@@ -123,7 +126,7 @@ void StreamDriver::watchFocus()
 
 void StreamDriver::prepare(const consoles::Host& target, std::string activity)
 {
-    if (connection || picker || fileLogQuestion)
+    if (connection || picker || fileLogQuestion || tunnelWait)
         return;
     preparing = target.getHostName();
     model.connecting(target.getHostName());
@@ -139,7 +142,7 @@ bool StreamDriver::prepared(const consoles::Host& target) const
 void StreamDriver::start(consoles::Host& target)
 {
     preparing.reset();
-    if (connection || picker || fileLogQuestion)
+    if (connection || picker || fileLogQuestion || tunnelWait)
         return;
     discoveryHold.emplace(services.discoveryGate);
     if (services.developer.fileLogging())
@@ -362,7 +365,7 @@ auto StreamDriver::couchVisible() const -> bool
 
 void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandover handover)
 {
-    if (connection)
+    if (connection || tunnelWait || waitsForTunnel(target, handover))
         return;
 
     play::Session& session = services.session.get();
@@ -413,10 +416,49 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     model.connecting(target.getHostName());
 }
 
+auto StreamDriver::waitsForTunnel(consoles::Host& target, libchiaking::play::ConsoleHandover handover) -> bool
+{
+    if (target.isRemote() || !tunnel.recovering(std::chrono::system_clock::now()))
+        return false;
+    log::info("[ARISA] waiting for the WireGuard tunnel before connecting to {}", target.getHostName());
+    lastConsole = target.getHostName();
+    tunnelWait = TunnelWait{ .target = &target, .handover = handover, .since = Clock::now() };
+    model.connecting(target.getHostName());
+    followTunnel();
+    return true;
+}
+
+void StreamDriver::followTunnel()
+{
+    const auto waited = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - tunnelWait->since);
+    const bool late = waited >= tunnelPatience;
+    if (tunnel.recovering(std::chrono::system_clock::now()) && !late)
+    {
+        model.stage(play::ui::ConnectingScreen::progressOf(
+            play::ConnectFlow::Ring{ .labelKey = "akira/connection/wait_tunnel",
+                .index = 1,
+                .total = play::ConnectFlow::stageCount,
+                .detailKey = "akira/connection/wait_tunnel_detail",
+                .waited = static_cast<int>(waited.count()),
+                .patience = static_cast<int>(tunnelPatience.count()) },
+            lastConsole, services.strings));
+        return;
+    }
+    if (late)
+    {
+        log::warning("[ARISA] the WireGuard tunnel did not come back; connecting without waiting for it");
+        tunnel.stopHolding();
+    }
+    const TunnelWait held = *std::exchange(tunnelWait, std::nullopt);
+    open(*held.target, held.handover);
+}
+
 void StreamDriver::tick()
 {
     if (couchVisible())
         couch.model->tick(Clock::now());
+    if (tunnelWait)
+        followTunnel();
     if (!connection)
         return;
 
@@ -605,7 +647,7 @@ void StreamDriver::finishLeave(bool rest)
 
 void StreamDriver::cancel()
 {
-    if (!connection && (preparing || discoveryHold))
+    if (!connection && (preparing || discoveryHold || tunnelWait))
     {
         log::info("[ARISA] connection cancelled before the stream started");
         endAttempt();
@@ -759,6 +801,7 @@ void StreamDriver::endAttempt()
     fileLogQuestion.reset();
     pending = nullptr;
     asking = nullptr;
+    tunnelWait.reset();
     preparing.reset();
     typedPin.reset();
     stopConnectLog();

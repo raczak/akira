@@ -51,6 +51,9 @@ public:
     int wakingWaitSeconds() const { return wakingWait; }
     void setWakingWaitSeconds(int seconds);
 
+    bool tunnelAtLaunch() const { return openTunnel; }
+    void setTunnelAtLaunch(bool enabled) { openTunnel = enabled; }
+
     int companionPort() const { return companion; }
     void setCompanionPort(int port);
 
@@ -68,6 +71,7 @@ private:
     std::string subnets;
     std::vector<libchiaking::platform::IpAddress> dnsServers;
     bool reconnect = true;
+    bool openTunnel = false;
     int companion = 8080;
     int wakingWait = defaultWakingWait;
 };

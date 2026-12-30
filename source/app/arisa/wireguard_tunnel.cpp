@@ -1,7 +1,9 @@
 #include "app/arisa/wireguard_tunnel.hpp"
 
 #include "consoles/discovery_manager.hpp"
+#include "network/network_settings.hpp"
 #include "network/wireguard_manager.hpp"
+#include "settings/settings_store.hpp"
 
 namespace akira::app::arisa {
 
@@ -18,11 +20,6 @@ auto WireGuardTunnel::configured() const -> bool
 auto WireGuardTunnel::connected() const -> bool
 {
     return services.wireGuard.isConnected();
-}
-
-auto WireGuardTunnel::lost() const -> bool
-{
-    return services.wireGuard.isLost();
 }
 
 auto WireGuardTunnel::address() const -> std::string
@@ -48,6 +45,17 @@ void WireGuardTunnel::disconnect()
 void WireGuardTunnel::restartSearch()
 {
     services.discovery.restartSearch();
+}
+
+auto WireGuardTunnel::opensAtLaunch() const -> bool
+{
+    return services.networkSettings.tunnelAtLaunch();
+}
+
+void WireGuardTunnel::setOpensAtLaunch(bool enabled)
+{
+    services.networkSettings.setTunnelAtLaunch(enabled);
+    services.store.save();
 }
 
 }

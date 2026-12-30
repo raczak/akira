@@ -299,12 +299,16 @@ class QuietTunnel final : public akira::network::Tunnel {
 public:
     auto configured() const -> bool override { return true; }
     auto connected() const -> bool override { return true; }
-    auto lost() const -> bool override { return false; }
+    auto opensAtLaunch() const -> bool override { return atLaunch; }
+    void setOpensAtLaunch(bool enabled) override { atLaunch = enabled; }
     auto address() const -> std::string override { return "10.8.0.6"; }
     auto lastError() const -> std::string override { return {}; }
     auto connect() -> bool override { return true; }
     void disconnect() override {}
     void restartSearch() override {}
+
+private:
+    bool atLaunch = false;
 };
 
 class QuietNotifier final : public akira::app::Notifier {
@@ -424,6 +428,8 @@ public:
         const auto channel = [&](std::size_t index) { return static_cast<int>(image->pixels()[first + index]); };
         return channel(2) > 200 && channel(0) < 60;
     }
+
+    auto tunnelStatus() const { return tunnelControl.view().get(); }
 
     auto localBitrate() const -> int { return picture.profile(akira::play::StreamProfile::Local).bitrate(); }
 
@@ -1973,6 +1979,28 @@ TEST(arisa_finger_changes_a_dock_choice_at_once)
     REQUIRE(fps() == akira::play::VideoFps::Fps60);
     REQUIRE(shots.slide("stream-dock.fps", 0.25F, 0.25F));
     CHECK(fps() == akira::play::VideoFps::Fps30);
+}
+
+TEST(arisa_pad_reaches_the_tunnel_and_opens_it_at_launch)
+{
+    using provider::Button;
+    Shots shots;
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(5));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
+    for (int step = 0; step < 30 && !shots.focusedWithin("tunnel.disconnect"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
+    CHECK(shots.focusedWithin("tunnel.disconnect"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
+    REQUIRE(shots.focusedWithin("tunnel.at-launch"));
+    CHECK(!shots.tunnelStatus().atLaunch);
+    REQUIRE(shots.pad(provider::Buttons{ Button::a }));
+    CHECK(shots.tunnelStatus().atLaunch);
+    REQUIRE(shots.settle(60));
+    CHECK(shots.write("settings_network_tunnel"));
 }
 
 TEST(arisa_finger_moves_a_slider_at_once)

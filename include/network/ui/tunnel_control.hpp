@@ -23,6 +23,7 @@ public:
         bool configured = false;
         bool connecting = false;
         bool connected = false;
+        bool atLaunch = false;
         std::string address;
         std::string error;
 
@@ -41,8 +42,16 @@ public:
     void connect();
     void disconnect();
 
-    /// Reopens a tunnel the player had opened once it stops working: when it
-    /// ran out of keys, and after the system slept, which leaves it deaf.
+    void openAtLaunch(bool enabled);
+
+    /// Whether to hold a connection back because the tunnel it needs is being reopened.
+    auto recovering(std::chrono::system_clock::time_point wall) const -> bool;
+    /// Stops holding connections back until the tunnel has worked again.
+    void stopHolding() { holds = false; }
+
+    /// Keeps a tunnel the player wants open: reopens it when the far end stops
+    /// answering, and after the system slept, which leaves it deaf. Tries often
+    /// at first, then now and then for as long as it takes.
     ///
     /// @param busy Whether something plays over it, so it is left alone for now.
     void tick(std::chrono::steady_clock::time_point now, std::chrono::system_clock::time_point wall, bool busy);
@@ -51,7 +60,8 @@ private:
     static constexpr std::chrono::seconds checkEvery{1};
     static constexpr std::chrono::seconds sleptAfter{20};
     static constexpr std::chrono::seconds retryAfter{10};
-    static constexpr int retries = 6;
+    static constexpr std::chrono::seconds retrySlowlyAfter{30};
+    static constexpr int quickTries = 6;
 
     void open(bool reopening);
     auto sampled(bool connecting) const -> Status;
@@ -62,8 +72,10 @@ private:
     std::chrono::system_clock::time_point checkedWall{};
     std::chrono::steady_clock::time_point retryAt{};
     bool wanted = false;
-    bool stale = false;
-    int triesLeft = retries;
+    bool slept = false;
+    bool abandoned = false;
+    bool holds = true;
+    int quickTriesLeft = quickTries;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     ::arisa::composition::Observable<Status> state;
 };

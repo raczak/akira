@@ -5,8 +5,11 @@
 #include <arisa/components/image.hpp>
 #include <arisa/components/labeled_content.hpp>
 #include <arisa/components/text.hpp>
+#include <arisa/components/vstack.hpp>
 #include <arisa/controls/progress_view.hpp>
+#include <arisa/controls/toggle.hpp>
 #include <arisa/structure/section.hpp>
+#include <arisa/theme/space.hpp>
 #include <arisa/theme/glass.hpp>
 #include <arisa/theme/typography.hpp>
 
@@ -61,7 +64,13 @@ auto TunnelSection::body(composition::Context& context) const -> composition::El
                                .font(theme::Font::footnote)
                                .foreground_style(theme::ColourRole::red));
         if (status.connecting)
+        {
             rows.push_back(controls::ProgressView());
+            rows.push_back(components::Button(strings->text("akira/common/cancel"),
+                components::Image::SystemName{ "close" }, [control = control] { control->disconnect(); })
+                               .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+                               .id(composition::ElementKey{ "tunnel.cancel" }));
+        }
         else if (status.connected)
             rows.push_back(components::Button(strings->text("akira/network/wg_disconnect"),
                 components::Image::SystemName{ "logout" }, [control = control] { control->disconnect(); })
@@ -72,6 +81,16 @@ auto TunnelSection::body(composition::Context& context) const -> composition::El
                 components::Image::SystemName{ "lock" }, [control = control] { control->connect(); })
                                .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
                                .id(composition::ElementKey{ "tunnel.connect" }));
+        rows.push_back(controls::Toggle(
+            composition::Binding<bool>([control = control] { return control->view().get().atLaunch; },
+                [control = control](bool enabled) { control->openAtLaunch(enabled); }),
+            components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                   .spacing = theme::Space{ 2.0F } },
+                components::Text(strings->text("akira/network/wg_at_launch")),
+                components::Text(strings->text("akira/network/wg_at_launch_desc"))
+                    .font(theme::Font::footnote)
+                    .foreground_style(theme::ColourRole::secondary_label)))
+                           .id(composition::ElementKey{ "tunnel.at-launch" }));
     }
     return structure::Section(
         structure::Section::Labels{ .header = components::Text(strings->text("akira/network/wireguard")) }, std::move(rows));

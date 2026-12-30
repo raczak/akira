@@ -11,12 +11,13 @@ public:
 
     auto configured() const -> bool override;
     auto connected() const -> bool override;
-    auto lost() const -> bool override;
     auto address() const -> std::string override;
     auto lastError() const -> std::string override;
     auto connect() -> bool override;
     void disconnect() override;
     void restartSearch() override;
+    auto opensAtLaunch() const -> bool override;
+    void setOpensAtLaunch(bool enabled) override;
 
 private:
     Services& services;

@@ -495,22 +495,27 @@ class ScriptedTunnel final : public akira::network::Tunnel {
 public:
     auto configured() const -> bool override { return true; }
     auto connected() const -> bool override { return open && !dead; }
-    auto lost() const -> bool override { return open && dead; }
     auto address() const -> std::string override { return "10.8.0.6"; }
     auto lastError() const -> std::string override { return {}; }
     auto connect() -> bool override
     {
         ++connects;
+        if (meanwhile)
+            std::exchange(meanwhile, nullptr)();
         open = reachable;
         dead = false;
         return open;
     }
     void disconnect() override { open = false; }
     void restartSearch() override { ++searches; }
+    auto opensAtLaunch() const -> bool override { return atLaunch; }
+    void setOpensAtLaunch(bool enabled) override { atLaunch = enabled; }
 
     bool open = false;
     bool dead = false;
     bool reachable = true;
+    bool atLaunch = false;
+    std::function<void()> meanwhile;
     int connects = 0;
     int searches = 0;
 };
@@ -564,16 +569,91 @@ TEST(tunnel_control_reopens_after_the_console_slept_but_not_while_playing)
     CHECK(bench.tunnel.connects == 2);
 }
 
-TEST(tunnel_control_shows_a_dead_tunnel_and_stops_retrying)
+TEST(tunnel_control_shows_a_dead_tunnel_and_keeps_trying_until_it_is_back)
 {
     TunnelBench bench;
     bench.control.connect();
     bench.pass(std::chrono::seconds{3});
     bench.tunnel.dead = true;
     bench.tunnel.reachable = false;
-    bench.pass(std::chrono::seconds{200});
+    bench.pass(std::chrono::seconds{1});
     CHECK(!bench.control.view().get().connected);
-    CHECK(bench.tunnel.connects == 7);
+    bench.pass(std::chrono::seconds{60});
+    const int quick = bench.tunnel.connects;
+    CHECK(quick >= 6 && quick <= 8);
+    bench.pass(std::chrono::minutes{10});
+    CHECK(bench.tunnel.connects - quick >= 19 && bench.tunnel.connects - quick <= 21);
+    bench.tunnel.reachable = true;
+    bench.pass(std::chrono::seconds{31});
+    CHECK(bench.control.view().get().connected);
+}
+
+TEST(tunnel_control_shows_the_tunnel_lost_even_while_playing)
+{
+    TunnelBench bench;
+    bench.control.connect();
+    bench.pass(std::chrono::seconds{3});
+    bench.tunnel.dead = true;
+    bench.pass(std::chrono::seconds{2}, true);
+    CHECK(!bench.control.view().get().connected);
+    CHECK(bench.tunnel.connects == 1);
+    bench.tunnel.dead = false;
+    bench.pass(std::chrono::seconds{2}, true);
+    CHECK(bench.control.view().get().connected);
+}
+
+TEST(tunnel_control_holds_a_connection_while_the_tunnel_comes_back)
+{
+    TunnelBench bench;
+    CHECK(!bench.control.recovering(bench.wall));
+    bench.control.connect();
+    bench.pass(std::chrono::seconds{3});
+    CHECK(!bench.control.recovering(bench.wall));
+    // Pressing play right after a sleep, before anything noticed it.
+    bench.wall += std::chrono::minutes{5};
+    CHECK(bench.control.recovering(bench.wall));
+    bench.tunnel.reachable = false;
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.control.recovering(bench.wall));
+    // Waited long enough: not again until it has worked.
+    bench.control.stopHolding();
+    CHECK(!bench.control.recovering(bench.wall));
+    bench.tunnel.reachable = true;
+    bench.pass(std::chrono::seconds{12});
+    CHECK(!bench.control.recovering(bench.wall));
+    bench.tunnel.dead = true;
+    CHECK(bench.control.recovering(bench.wall));
+}
+
+TEST(tunnel_control_opens_at_launch_only_when_asked_to)
+{
+    TunnelBench manual;
+    manual.pass(std::chrono::seconds{60});
+    CHECK(manual.tunnel.connects == 0);
+    TunnelBench automatic;
+    automatic.control.openAtLaunch(true);
+    CHECK(automatic.control.view().get().atLaunch);
+    automatic.tunnel.reachable = false;
+    automatic.pass(std::chrono::seconds{2});
+    CHECK(!automatic.control.view().get().connected);
+    automatic.tunnel.reachable = true;
+    automatic.pass(std::chrono::seconds{12});
+    CHECK(automatic.control.view().get().connected);
+}
+
+TEST(tunnel_control_cancels_a_connect_in_progress)
+{
+    TunnelBench bench;
+    bench.tunnel.meanwhile = [&bench] {
+        CHECK(bench.control.view().get().connecting);
+        bench.control.disconnect();
+    };
+    bench.control.connect();
+    CHECK(!bench.tunnel.open);
+    CHECK(!bench.control.view().get().connected);
+    CHECK(!bench.control.view().get().connecting);
+    bench.pass(std::chrono::seconds{60});
+    CHECK(bench.tunnel.connects == 1);
 }
 
 TEST(tunnel_control_leaves_a_tunnel_the_player_closed)

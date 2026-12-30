@@ -46,6 +46,10 @@ namespace akira::app {
 class Notifier;
 }
 
+namespace akira::network::ui {
+class TunnelControl;
+}
+
 namespace akira::app::arisa {
 
 class CouchBridge;
@@ -64,7 +68,8 @@ public:
 
 
     StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier, settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture,
-        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, Couch couch, std::function<void()> ended);
+        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, network::ui::TunnelControl& tunnel, Couch couch,
+        std::function<void()> ended);
     ~StreamDriver() override;
 
     StreamDriver(const StreamDriver&) = delete;
@@ -105,6 +110,16 @@ private:
     using Clock = std::chrono::steady_clock;
 
     static constexpr std::size_t connectLogLines = 100;
+    static constexpr std::chrono::seconds tunnelPatience{20};
+
+    struct TunnelWait {
+        consoles::Host* target;
+        libchiaking::play::ConsoleHandover handover;
+        Clock::time_point since;
+    };
+
+    [[nodiscard]] auto waitsForTunnel(consoles::Host& host, libchiaking::play::ConsoleHandover handover) -> bool;
+    void followTunnel();
 
     void begin(consoles::Host& host);
     void askAboutFileLogging(consoles::Host& host);
@@ -148,6 +163,8 @@ private:
     settings::ui::PictureOptions& picture;
     settings::ui::SoundOptions& sound;
     play::ui::Mapping& mapping;
+    network::ui::TunnelControl& tunnel;
+    std::optional<TunnelWait> tunnelWait;
     Couch couch;
     Notifier& notifier;
     std::function<void()> ended;
