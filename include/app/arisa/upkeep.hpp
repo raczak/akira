@@ -32,6 +32,8 @@ public:
 
     auto legacyProfile() const -> bool override;
     auto localSubnet() const -> std::string override;
+    auto systemDns() const -> std::string override;
+    auto docked() const -> bool override;
     void restartDiscovery() override;
     void flushTrophyCache() override;
     void accountNameDisplayChanged() override;

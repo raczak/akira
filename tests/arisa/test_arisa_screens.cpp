@@ -70,6 +70,8 @@ public:
     void cancel() override { ++cancelled; }
     void reconnect() override {}
     void restart() override {}
+    void lighten() override { ++lightened; }
+    int lightened = 0;
     void resume() override {}
     void leave(bool) override {}
     void goHome() override {}

@@ -6,6 +6,8 @@
 
 #include <libchiaking/play.hpp>
 
+#include "play/stream_picture.hpp"
+
 #include "play/connection.hpp"
 
 namespace akira::accounts {
@@ -38,7 +40,7 @@ public:
         const accounts::AccountSettings& accounts, app::UiDispatcher& dispatcher, ChiakiCore& core);
 
     [[nodiscard]] auto open(consoles::Host& host, std::weak_ptr<ConnectionListener> listener, libchiaking::play::ConsoleHandover handover,
-        const std::string& context) -> std::expected<std::shared_ptr<Connection>, Failure>;
+        const StreamPicture& wanted, const std::string& context) -> std::expected<std::shared_ptr<Connection>, Failure>;
 
 private:
     struct Picture {

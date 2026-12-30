@@ -1,5 +1,6 @@
 #include "settings/ui/picture_options.hpp"
 
+#include <tuple>
 #include <utility>
 
 #include "play/stream_settings.hpp"
@@ -11,9 +12,8 @@ PictureOptions::PictureOptions(play::StreamSettings& stream, SettingsStore& stor
     : stream(stream)
     , store(store)
     , state(Values{
-          .local = play::PictureProfile(stream, play::StreamProfile::Local, fsr4k),
-          .remote = play::PictureProfile(stream, play::StreamProfile::Remote, fsr4k),
-          .vpn = play::PictureProfile(stream, play::StreamProfile::Vpn, fsr4k),
+          .profiles = std::apply([&](auto... each) { return std::array{ play::PictureProfile(stream, each, fsr4k)... }; },
+              play::streamProfiles),
           .rcas = stream.rcasEnabled(),
           .rcasStrength = stream.rcasStrength(),
           .colour = stream.colour(),
@@ -23,11 +23,7 @@ PictureOptions::PictureOptions(play::StreamSettings& stream, SettingsStore& stor
 
 auto PictureOptions::profile(play::StreamProfile chosen) const -> const play::PictureProfile&
 {
-    if (chosen == play::StreamProfile::Remote)
-        return state.get().remote;
-    if (chosen == play::StreamProfile::Vpn)
-        return state.get().vpn;
-    return state.get().local;
+    return state.get().profiles[static_cast<std::size_t>(chosen)];
 }
 
 template <class Change>
@@ -38,14 +34,7 @@ void PictureOptions::change(play::StreamProfile chosen, Change&& edit)
     if (edited == profile(chosen))
         return;
     edited.applyTo(stream);
-    state.update([&](Values& values) {
-        if (chosen == play::StreamProfile::Remote)
-            values.remote = edited;
-        else if (chosen == play::StreamProfile::Vpn)
-            values.vpn = edited;
-        else
-            values.local = edited;
-    });
+    state.update([&](Values& values) { values.profiles[static_cast<std::size_t>(chosen)] = edited; });
     save();
 }
 

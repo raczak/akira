@@ -42,6 +42,10 @@ public:
 
     virtual auto legacyProfile() const -> bool = 0;
     virtual auto localSubnet() const -> std::string = 0;
+    /// The DNS servers of the Switch itself, as opposed to those Akira asks for PlayStation names.
+    virtual auto systemDns() const -> std::string = 0;
+    /// Whether the picture goes to a TV right now.
+    virtual auto docked() const -> bool = 0;
     virtual void restartDiscovery() = 0;
     virtual void flushTrophyCache() = 0;
     virtual void accountNameDisplayChanged() = 0;

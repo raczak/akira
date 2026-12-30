@@ -15,6 +15,18 @@ void StreamState::setActive(bool value)
     developer.followStream(value);
 }
 
+void StreamState::setProfile(StreamProfile value)
+{
+    if (routeOf(value) != routeOf(activeProfile))
+        lighter.reset();
+    activeProfile = value;
+}
+
+auto StreamState::picture() const -> StreamPicture
+{
+    return lighter.value_or(stream.picture(activeProfile));
+}
+
 bool StreamState::easuEnabled() const
 {
     return stream.fsrEnabled(activeProfile);
@@ -22,7 +34,7 @@ bool StreamState::easuEnabled() const
 
 int StreamState::easuTargetHeight() const
 {
-    return stream.upscaleTargetHeight(activeProfile, stream.videoResolution(activeProfile));
+    return stream.upscaleTargetHeight(activeProfile, picture().resolution);
 }
 
 }

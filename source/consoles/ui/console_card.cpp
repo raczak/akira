@@ -326,7 +326,6 @@ auto ConsoleCard::actions() const -> composition::Element
     std::vector<composition::Element> row;
     if (card.action)
     {
-        const bool prominent = *card.action == ConsoleEntry::Action::Register || *card.action == ConsoleEntry::Action::Link;
         const bool plays = *card.action == ConsoleEntry::Action::Connect || *card.action == ConsoleEntry::Action::Wake;
         auto pressed = [commands = commands, name = card.target] { commands->primary(name); };
         composition::Element primary = plays
@@ -336,8 +335,8 @@ auto ConsoleCard::actions() const -> composition::Element
                       .font(theme::Font::system(17.0F, theme::Font::Weight::semibold))
                       .control_size(components::ControlSize::extra_large)
                       .id(composition::ElementKey{ card.catalogName + ".primary" });
-        primary = prominent ? std::move(primary).button_style(components::ButtonStyle::glass_prominent())
-                            : std::move(primary).button_style(components::ButtonStyle::glass(theme::Glass::clear()));
+        primary = waiting() ? std::move(primary).button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+                            : std::move(primary).button_style(components::ButtonStyle::glass_prominent());
         // Greyed but still under the pad: focus must not jump away and stay away
         // while the network settles. Pressing it says what is being waited for.
         if (waiting())
@@ -347,9 +346,7 @@ auto ConsoleCard::actions() const -> composition::Element
     if (!card.options.empty())
         row.push_back(iconButton("edit", "akira/hosts/edit_console", "akira/common/edit", card.catalogName + ".edit", false,
             [commands = commands, name = card.catalogName] { commands->edit(name); }));
-    if (std::ranges::contains(card.options, ConsoleEntry::Option::Delete))
-        row.push_back(iconButton("delete", "akira/hosts/delete_console", "akira/common/delete", card.catalogName + ".delete", true,
-            [commands = commands, name = card.catalogName] { commands->askDelete(name); }));
+    // Deleting is in the editor, a press further from the button used every day.
     if (std::ranges::contains(card.options, ConsoleEntry::Option::Ignore))
         row.push_back(iconButton("visibility_off", "akira/hosts/ignore_console", "akira/common/ignore", card.catalogName + ".ignore", false,
             [commands = commands, name = card.catalogName] { commands->ignore(name); }));

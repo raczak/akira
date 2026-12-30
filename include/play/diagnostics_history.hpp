@@ -48,6 +48,8 @@ public:
     auto recent(std::uint64_t Interval::* value) const -> std::uint64_t;
     auto marks(Event event) const -> std::vector<std::size_t>;
     auto empty() const -> bool { return frames.empty(); }
+    /// Pictures lost since the sample before.
+    auto lostNow() const -> std::uint64_t { return frames.empty() ? 0 : frames.back().interval.framesLost; }
 
     friend bool operator==(const DiagnosticsHistory&, const DiagnosticsHistory&) = default;
 

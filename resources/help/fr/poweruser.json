@@ -31,7 +31,7 @@
   },
   "settings/autoReconnect": {
     "title": "Reconnexion automatique",
-    "body": "Propose de reprendre une partie coupée quand vous revenez dans Akira.",
+    "body": "Reprend tout seul une partie dont la connexion est coupée, ou quand vous revenez après la veille ou le menu HOME. akira essaie quelques fois, puis vous demande.",
     "image": ""
   },
   "settings/hideAccountName": {

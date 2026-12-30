@@ -6,20 +6,21 @@
 
 namespace akira::play {
 
-StreamRoute::StreamRoute(bool remote, bool vpn, bool ps5)
+StreamRoute::StreamRoute(bool remote, bool vpn, bool ps5, Screen screen)
     : remote(remote)
     , vpn(vpn)
     , ps5(ps5)
+    , screen(screen)
 {
 }
 
 StreamProfile StreamRoute::profile() const
 {
     if (remote)
-        return StreamProfile::Remote;
+        return shownOn(StreamProfile::Remote, screen);
     if (vpn)
-        return StreamProfile::Vpn;
-    return StreamProfile::Local;
+        return shownOn(StreamProfile::Vpn, screen);
+    return shownOn(StreamProfile::Local, screen);
 }
 
 std::string StreamRoute::context() const

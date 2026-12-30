@@ -29,6 +29,7 @@
 #include "play/ui/mapping.hpp"
 #include "play/ui/stream_commands.hpp"
 #include "play/picture_profile.hpp"
+#include "play/stream_picture.hpp"
 #include "play/stream_profile.hpp"
 #include "settings/ui/control_options.hpp"
 #include "settings/ui/picture_options.hpp"
@@ -88,6 +89,10 @@ public:
         bool players = false;
         std::optional<StreamControls::Control> opening;
         std::optional<StreamProfile> profile;
+        /// The lighter picture to offer while the network is weak.
+        std::optional<StreamPicture> lighter;
+        /// Whether that offer brought the player here.
+        bool lighterFirst = false;
 
         friend bool operator==(const Session&, const Session&) = default;
     };

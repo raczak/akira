@@ -65,7 +65,7 @@ public:
 
     std::vector<platform::PadDescription> describePads() override;
     bool holdsPickCombo(HidNpadIdType npad) const override;
-    std::vector<int> batteryLevels(const platform::PadDescription& pad) const override;
+    Power power(const platform::PadDescription& pad) const override;
 
     PadPathInfo pathInfo() const;
 

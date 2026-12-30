@@ -79,6 +79,11 @@
     "body": "Choisit la connexion concernée par ces réglages d’image : le réseau de la maison ou la lecture à distance par Internet.",
     "image": ""
   },
+  "settings/screenFor": {
+    "title": "Écran",
+    "body": "Chaque écran a sa propre image. L’écran de la console n’affiche pas plus que 720p : en demander moins garde une image stable. Sur un téléviseur, la différence se voit. akira choisit la bonne au lancement de la partie.",
+    "image": ""
+  },
   "settings/upscaleTarget": {
     "title": "Agrandir vers",
     "body": "Taille visée par FSR. Akira demande une image plus petite à la console et complète le reste. Sur Switch 2, 1440p et 2160p existent pour une télé 4K.",

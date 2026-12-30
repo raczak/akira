@@ -85,6 +85,7 @@ auto CouchBridge::kindOf(const platform::PadDescription& pad) -> PadKind
 auto CouchBridge::describe(const platform::PadDescription& pad, const std::map<HidNpadIdType, std::uint8_t>& roster) const
     -> Pad
 {
+    play::CouchSeats::Power power = seats.power(pad);
     Pad made{
         .id = idOf(pad.npad),
         .label = pad.label,
@@ -95,7 +96,8 @@ auto CouchBridge::describe(const platform::PadDescription& pad, const std::map<H
         .touchpad = pad.caps.touchpad,
         .triggers = pad.caps.analog_triggers,
         .motion = pad.caps.gyro,
-        .batteries = seats.batteryLevels(pad),
+        .batteries = std::move(power.levels),
+        .charging = power.charging,
         .vendor = pad.vendor_id,
         .product = pad.product_id,
         .claimable = seats.isClaimableNpad(pad.npad),

@@ -5,6 +5,8 @@
 
 #include <libchiaking/play.hpp>
 
+#include "play/stream_picture.hpp"
+
 namespace akira::consoles {
 class Host;
 }
@@ -31,7 +33,7 @@ public:
     StreamPreferences(const StreamSettings& stream, const network::NetworkSettings& network, const settings::DeveloperSettings& developer,
                       const platform::PlatformFactory& platform, network::WireGuardManager& wireGuard);
 
-    auto forConsole(consoles::Host& host) const -> std::optional<libchiaking::play::Preferences>;
+    auto forConsole(consoles::Host& host, const StreamPicture& wanted) const -> std::optional<libchiaking::play::Preferences>;
 
 private:
     auto tuned(libchiaking::play::PictureRequest picture, std::uint32_t takionVersion, bool negotiate) const

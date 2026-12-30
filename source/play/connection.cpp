@@ -408,6 +408,11 @@ void Connection::on_connect_progress(const play::ConnectProgress& progress)
     post([progress](Connection&, ConnectionListener& to) { to.onConnectProgress(progress); });
 }
 
+void Connection::on_connection_waiting(bool waiting)
+{
+    post([waiting](Connection&, ConnectionListener& to) { to.onSilence(waiting); });
+}
+
 void Connection::on_login_pin_needed(bool previousWasWrong)
 {
     post([previousWasWrong](Connection&, ConnectionListener& to) { to.onLoginPinNeeded(previousWasWrong); });

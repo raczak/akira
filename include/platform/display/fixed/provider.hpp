@@ -10,6 +10,7 @@ class FixedDisplayProvider final : public DisplayProvider
 public:
     void prepare() override {}
     void streaming(bool) override {}
+    bool docked() const override;
 };
 
 }

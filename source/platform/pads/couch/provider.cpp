@@ -186,7 +186,7 @@ bool CouchPadProvider::holdsPickCombo(HidNpadIdType npad) const
         || both(HidNpadButton_AnySL, HidNpadButton_AnySR);
 }
 
-std::vector<int> CouchPadProvider::batteryLevels(const platform::PadDescription& pad) const
+auto CouchPadProvider::power(const platform::PadDescription& pad) const -> Power
 {
     if (!pad.caps.battery)
         return {};
@@ -195,11 +195,12 @@ std::vector<int> CouchPadProvider::batteryLevels(const platform::PadDescription&
         HidPowerInfo left{};
         HidPowerInfo right{};
         hidGetNpadPowerInfoSplit(pad.npad, &left, &right);
-        return { static_cast<int>(left.battery_level), static_cast<int>(right.battery_level) };
+        return Power{ .levels = { static_cast<int>(left.battery_level), static_cast<int>(right.battery_level) },
+            .charging = left.is_charging && right.is_charging };
     }
     HidPowerInfo info{};
     hidGetNpadPowerInfoSingle(pad.npad, &info);
-    return { static_cast<int>(info.battery_level) };
+    return Power{ .levels = { static_cast<int>(info.battery_level) }, .charging = info.is_charging };
 }
 
 void CouchPadProvider::selectNpad(HidNpadIdType npad)

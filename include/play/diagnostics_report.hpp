@@ -84,6 +84,8 @@ public:
     auto stages() const -> std::vector<Stage>;
     auto overallTone() const -> Tone;
     auto compactTone() const -> Tone;
+    /// Whether the network costs the player pictures at this moment, as opposed to a number that merely looks high.
+    auto networkSuffers() const -> bool;
     auto compactAlert() const -> std::optional<Alert>;
     auto headerChips() const -> std::vector<Chip>;
     auto fullSections() const -> std::vector<Section>;

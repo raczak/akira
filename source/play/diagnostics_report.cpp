@@ -41,6 +41,11 @@ auto DiagnosticsReport::compactTone() const -> Tone
     return worst(shown);
 }
 
+auto DiagnosticsReport::networkSuffers() const -> bool
+{
+    return lossTone() == Tone::Bad || history.lostNow() > 0;
+}
+
 auto DiagnosticsReport::compactAlert() const -> std::optional<Alert>
 {
     std::vector<Stage> shown = stages();

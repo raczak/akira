@@ -366,26 +366,40 @@ auto StreamDock::powerPanel(const DiagnosticsReport& report, composition::FocusB
             [sink] { sink->leave(true); }));
     choices.push_back(sessionChoice("akira/stream_menu/opt_disconnect", "logout", "stream-dock.disconnect", each,
         [sink] { sink->leave(false); }));
-    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
-                                  .spacing = theme::Space{ panelSpacing } },
-        sessionHeader(report),
-        components::Button([sink] { sink->resume(); },
+    const auto wide = [](const char* image, std::string label, std::string id, components::ButtonStyle style, std::function<void()> chosen) {
+        return composition::Element(components::Button(std::move(chosen),
             components::HStack(components::HStackOptions{ .spacing = theme::space::sm },
-                components::Image(components::Image::SystemName{ "play_arrow" }).font(theme::Font::system(choiceIcon)),
-                components::Text(strings->text("akira/stream_menu/continue"))
-                    .font(theme::Font::title3)
-                    .font_weight(theme::Font::Weight::semibold))
-                .frame({ .max_width = composition::infinity, .min_height = continueHeight }))
-            .button_style(components::ButtonStyle::glass_prominent())
+                components::Image(components::Image::SystemName{ image }).font(theme::Font::system(choiceIcon)),
+                components::Text(std::move(label)).font(theme::Font::title3).font_weight(theme::Font::Weight::semibold).line_limit(1))
+                .frame({ .max_width = composition::infinity, .min_height = continueHeight })))
+            .button_style(std::move(style))
             .button_border_shape(components::ButtonBorderShape::rounded_rectangle(tileRadius * 1.5F))
             .button_sizing(components::ButtonSizing::flexible)
-            .focused(resting)
-            .id(composition::ElementKey{ "stream-dock.continue" }),
-        components::HStack(components::HStackOptions{ .spacing = theme::Space{ tileSpacing } }, std::move(choices)),
-        components::Text(strings->text("akira/stream_menu/how_to_open"))
-            .font(theme::Font::footnote)
-            .foreground_style(theme::ColourRole::secondary_label)
-            .id(composition::ElementKey{ "stream-dock.how-to" }));
+            .id(composition::ElementKey{ std::move(id) });
+    };
+    composition::Element resume = wide("play_arrow", strings->text("akira/stream_menu/continue"), "stream-dock.continue",
+        components::ButtonStyle::glass_prominent(), [sink] { sink->resume(); });
+    std::vector<composition::Element> rows;
+    rows.push_back(sessionHeader(report));
+    if (session.lighter)
+    {
+        // Side by side: the panel has no height to spare for another row.
+        composition::Element offer = wide("signal_cellular_alt",
+            strings->format("akira/stream_menu/lighter", toString(session.lighter->resolution)), "stream-dock.lighter",
+            components::ButtonStyle::glass(theme::Glass::clear()), [sink] { sink->lighten(); });
+        (session.lighterFirst ? offer : resume) = std::move(session.lighterFirst ? offer : resume).focused(resting);
+        rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::Space{ tileSpacing } }, std::move(resume), std::move(offer)));
+    }
+    else
+        rows.push_back(std::move(resume).focused(resting));
+    rows.push_back(components::HStack(components::HStackOptions{ .spacing = theme::Space{ tileSpacing } }, std::move(choices)));
+    rows.push_back(components::Text(strings->text(session.lighter ? "akira/stream_menu/lighter_detail" : "akira/stream_menu/how_to_open"))
+                       .font(theme::Font::footnote)
+                       .foreground_style(theme::ColourRole::secondary_label)
+                       .id(composition::ElementKey{ "stream-dock.how-to" }));
+    return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                  .spacing = theme::Space{ panelSpacing } },
+        std::move(rows));
 }
 
 auto StreamDock::channelKey(ColourAdjustments::Channel channel) -> const char*
@@ -507,7 +521,7 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
     settings::ui::PictureOptions* edit = picture;
     const PictureProfile& shown = picture->profile(which);
     std::vector<composition::Element> rows;
-    rows.push_back(components::Text(strings->text("akira/stream_menu/panel_stream"))
+    rows.push_back(components::Text(strings->text(screenOf(which) == Screen::Tv ? "akira/stream_menu/picture_tv" : "akira/stream_menu/picture_handheld"))
                        .font(theme::Font::title2)
                        .font_weight(theme::Font::Weight::semibold));
     if (!shown.upscaling())

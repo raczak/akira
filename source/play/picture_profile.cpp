@@ -53,21 +53,21 @@ int PictureProfile::offered(int upscaleTarget) const
 
 int PictureProfile::minBitrate() const
 {
-    if (chosenProfile == StreamProfile::Vpn)
+    if (routeOf(chosenProfile) == StreamProfile::Vpn)
         return vpnMinimumBitrate;
     return settings->minBitrate(chosenResolution);
 }
 
 int PictureProfile::maxBitrate() const
 {
-    if (chosenProfile == StreamProfile::Vpn)
+    if (routeOf(chosenProfile) == StreamProfile::Vpn)
         return vpnMaximumBitrate;
     return settings->maxBitrate(chosenResolution);
 }
 
 int PictureProfile::defaultBitrate(VideoResolution resolution) const
 {
-    if (chosenProfile == StreamProfile::Vpn)
+    if (routeOf(chosenProfile) == StreamProfile::Vpn)
         return vpnDefaultBitrate;
     return settings->defaultBitrate(resolution);
 }
@@ -114,26 +114,8 @@ void PictureProfile::chooseBitrate(int bitrate)
 
 void PictureProfile::applyTo(StreamSettings& settings) const
 {
-    switch (chosenProfile) {
-        case StreamProfile::Remote:
-            settings.setRemoteVideoResolution(chosenResolution);
-            settings.setRemoteFsrEnabled(upscaling());
-            settings.setRemoteVideoFps(chosenFps);
-            settings.setRemoteVideoBitrate(chosenBitrate);
-            break;
-        case StreamProfile::Vpn:
-            settings.setVpnVideoResolution(chosenResolution);
-            settings.setVpnFsrEnabled(upscaling());
-            settings.setVpnVideoFps(chosenFps);
-            settings.setVpnVideoBitrate(chosenBitrate);
-            break;
-        case StreamProfile::Local:
-            settings.setLocalVideoResolution(chosenResolution);
-            settings.setLocalFsrEnabled(upscaling());
-            settings.setLocalVideoFps(chosenFps);
-            settings.setLocalVideoBitrate(chosenBitrate);
-            break;
-    }
+    settings.setPicture(chosenProfile, StreamPicture{.resolution = chosenResolution, .fps = chosenFps, .bitrate = chosenBitrate});
+    settings.setFsrEnabled(chosenProfile, upscaling());
     settings.setFsrTarget(chosenProfile, target);
 }
 

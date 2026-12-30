@@ -8,7 +8,7 @@ namespace akira::play {
 
 class StreamRoute {
 public:
-    StreamRoute(bool remote, bool vpn, bool ps5);
+    StreamRoute(bool remote, bool vpn, bool ps5, Screen screen = Screen::Handheld);
 
     StreamProfile profile() const;
     std::string context() const;
@@ -17,6 +17,7 @@ private:
     bool remote;
     bool vpn;
     bool ps5;
+    Screen screen;
 };
 
 }

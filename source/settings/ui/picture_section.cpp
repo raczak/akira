@@ -37,6 +37,15 @@ namespace controls = ::arisa::controls;
 namespace structure = ::arisa::structure;
 namespace theme = ::arisa::theme;
 
+namespace {
+
+auto currentScreen(const SettingsModel& model) -> play::Screen
+{
+    return model.parts().maintenance.docked() ? play::Screen::Tv : play::Screen::Handheld;
+}
+
+}
+
 PictureSection::PictureSection(PictureOptions& options, SettingsModel& model, const HelpCatalog& help,
     const app::Strings& strings)
     : options(&options)
@@ -49,9 +58,9 @@ PictureSection::PictureSection(PictureOptions& options, SettingsModel& model, co
 auto PictureSection::helpId(play::StreamProfile profile, std::string_view row) -> std::string
 {
     std::string prefix = "settings/local";
-    if (profile == play::StreamProfile::Remote)
+    if (play::routeOf(profile) == play::StreamProfile::Remote)
         prefix = "settings/remote";
-    else if (profile == play::StreamProfile::Vpn)
+    else if (play::routeOf(profile) == play::StreamProfile::Vpn)
         prefix = "settings/vpn";
     return prefix + std::string(row);
 }
@@ -71,10 +80,11 @@ auto PictureSection::body(composition::Context& context) const -> composition::E
     const auto chosen = context.state(route);
     const play::StreamProfile shown =
         legacy && chosen.get() == play::StreamProfile::Remote ? play::StreamProfile::Local : chosen.get();
-    const play::PictureProfile& profile = options->profile(shown);
+    const auto picked = context.state(screen);
+    const play::PictureProfile& profile = options->profile(play::shownOn(shown, picked.get().value_or(currentScreen(*model))));
     const SettingRows rows(*model, *help, *strings);
     std::vector<composition::Element> sections;
-    sections.push_back(structure::Section(routePicker(chosen, legacy)));
+    sections.push_back(structure::Section(screenPicker(picked), routePicker(chosen, legacy)));
     sections.push_back(stream(profile));
     sections.push_back(upscaling(profile, values));
     sections.push_back(adjustments(rows));
@@ -120,6 +130,22 @@ auto PictureSection::renderer(const SettingRows& rows) const -> std::vector<comp
         shown.push_back(rows.toggle(rows.text("akira/settings/zero_copy"), "settings/zeroCopy",
             [&stream] { return stream.zeroCopyVideo(); }, [&stream](bool value) { stream.setZeroCopyVideo(value); }));
     return shown;
+}
+
+auto PictureSection::screenPicker(composition::StateHandle<std::optional<play::Screen>> chosen) const -> composition::Element
+{
+    const std::string handheld = strings->text("akira/settings/screen_handheld");
+    const std::string tv = strings->text("akira/settings/screen_tv");
+    return controls::Picker(strings->text("akira/settings/screen_for"),
+        composition::Binding<play::Screen>([chosen, model = model] { return chosen.get().value_or(currentScreen(*model)); },
+            [chosen](play::Screen value) { chosen.set(value); }),
+        [handheld, tv] {
+            return composition::Element(components::Group(components::Text(handheld).tag(play::Screen::Handheld),
+                components::Text(tv).tag(play::Screen::Tv)));
+        })
+        .picker_style(controls::PickerStyle::segmented())
+        .help(help->title("settings/screenFor"), help->body("settings/screenFor"))
+        .id(composition::ElementKey{ "picture.screen" });
 }
 
 auto PictureSection::routePicker(composition::StateHandle<play::StreamProfile> chosen, bool legacy) const

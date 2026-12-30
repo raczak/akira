@@ -23,7 +23,12 @@ public:
     virtual std::map<HidNpadIdType, uint8_t> couchRoster() const = 0;
     virtual uint8_t CouchPadIndexForController(HidNpadIdType npad) = 0;
     virtual bool holdsPickCombo(HidNpadIdType npad) const = 0;
-    virtual std::vector<int> batteryLevels(const platform::PadDescription& pad) const = 0;
+    struct Power {
+        std::vector<int> levels;
+        bool charging = false;
+    };
+
+    virtual Power power(const platform::PadDescription& pad) const = 0;
 
     virtual void couchLeave(HidNpadIdType npad) = 0;
     virtual void beginCouchJoin() = 0;

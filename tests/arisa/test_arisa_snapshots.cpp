@@ -89,6 +89,7 @@
 #include "play/ui/stats_board.hpp"
 #include "play/ui/diagnostics_overlay.hpp"
 #include "play/ui/menu_hold_hint.hpp"
+#include "play/ui/game_notice.hpp"
 #include "play/ui/stream_dock.hpp"
 #include "play/stats_hud_placement.hpp"
 #include "play/stats_readout.hpp"
@@ -149,6 +150,8 @@ public:
     void cancel() override {}
     void reconnect() override {}
     void restart() override {}
+    void lighten() override { ++lightened; }
+    int lightened = 0;
     void resume() override { ++resumes; }
     void leave(bool rest) override { rests.push_back(rest); }
     void goHome() override { ++homes; }
@@ -235,6 +238,9 @@ class QuietMaintenance final : public akira::settings::Maintenance {
 public:
     auto legacyProfile() const -> bool override { return false; }
     auto localSubnet() const -> std::string override { return "192.168.20.0/24"; }
+    auto systemDns() const -> std::string override { return "192.168.20.1"; }
+    auto docked() const -> bool override { return onTv; }
+    bool onTv = false;
     void restartDiscovery() override {}
     void flushTrophyCache() override {}
     void accountNameDisplayChanged() override {}
@@ -634,6 +640,27 @@ public:
                 },
                 streamCommands, controls, mapping, &*couch, *strings));
     }
+
+    /// The menu as opened while the network is weak, either from the strip or by itself.
+    auto weakDock(bool fromStrip) -> composition::Element
+    {
+        using Control = akira::play::StreamControls::Control;
+        return components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::bottom }, video(),
+            akira::play::ui::StreamDock(
+                akira::play::ui::StreamDock::Session{
+                    .console = "Living room",
+                    .controls = { Control::Power, Control::Stats, Control::Pad, Control::Motion },
+                    .sleepOffered = true,
+                    .homeOffered = true,
+                    .diagnostics = {},
+                    .profile = akira::play::StreamProfile::LocalTv,
+                    .lighter = akira::play::StreamPicture{}.lighter(),
+                    .lighterFirst = fromStrip,
+                },
+                streamCommands, controls, &picture, &sound, mapping, nullptr, *strings));
+    }
+
+    auto upkeep() -> QuietMaintenance& { return maintenance; }
 
     auto overVideo(composition::Element shown) -> composition::Element
     {
@@ -1183,6 +1210,151 @@ TEST(arisa_shot_network_facts)
         REQUIRE(shots.start(shots.shell(), ThemePacks::standard, scheme, switch2));
         CHECK(shots.write(name));
     }
+}
+
+namespace {
+
+struct Asked {
+    int waits = 0;
+    int restarts = 0;
+    int quits = 0;
+
+    auto trouble(Shots& shots, akira::play::ui::GameNotice::Shown& notice) -> composition::Element
+    {
+        notice.set({ .title = shots.text().text("akira/stream/link_lost"),
+            .detail = shots.text().format("akira/stream/link_lost_detail", "Living room", 7),
+            .symbol = "wifi_off",
+            .working = true });
+        std::vector<akira::play::ui::GameQuestion::Answer> answers;
+        answers.push_back({ .label = shots.text().text("akira/stream/link_wait"), .key = "trouble.wait", .chosen = [this] { ++waits; } });
+        answers.push_back({ .label = shots.text().text("akira/stream/link_restart"), .key = "trouble.restart", .chosen = [this] { ++restarts; } });
+        answers.push_back({ .label = shots.text().text("akira/stream/link_quit"), .key = "trouble.quit", .chosen = [this] { ++quits; } });
+        return shots.overVideo(akira::play::ui::GameQuestion("trouble", notice, std::move(answers)));
+    }
+};
+
+}
+
+TEST(arisa_lost_connection_is_told_and_waiting_is_the_safe_answer)
+{
+    using provider::Button;
+    for (const std::string_view language : { "en", "fr", "pt-BR", "zh-Hans" })
+    {
+        Shots shots;
+        shots.speak(language);
+        akira::play::ui::GameNotice::Shown notice;
+        Asked asked;
+        REQUIRE(shots.start(asked.trouble(shots, notice)));
+        // It can appear under a thumb that is busy playing.
+        CHECK(shots.focusedWithin("trouble.wait"));
+        CHECK(shots.shows("trouble.restart"));
+        CHECK(shots.shows("trouble.quit"));
+        CHECK(shots.write("trouble_" + std::string(language)));
+        akira::play::ui::GameNotice next = notice.get();
+        next.title = shots.text().format("akira/stream/link_again", "Living room");
+        next.detail = shots.text().format("akira/stream/link_again_detail", 34);
+        notice.set(next);
+        REQUIRE(shots.settle());
+        // The text moves on under the player without taking the choice away.
+        CHECK(shots.focusedWithin("trouble.wait"));
+        CHECK(shots.write("trouble_again_" + std::string(language)));
+        REQUIRE(shots.pad(provider::Buttons{ Button::b }));
+        CHECK_EQ(asked.waits, 1);
+        REQUIRE(shots.press("trouble.restart"));
+        CHECK_EQ(asked.restarts, 1);
+        REQUIRE(shots.press("trouble.quit"));
+        CHECK_EQ(asked.quits, 1);
+    }
+}
+
+TEST(arisa_game_strip_leaves_the_game_alone)
+{
+    Shots shots;
+    shots.speak("fr");
+    akira::play::ui::GameNotice::Shown notice;
+    notice.set({ .title = shots.text().text("akira/stream/weak_title"),
+        .detail = shots.text().format("akira/stream/weak_detail", "540p"),
+        .symbol = "warning" });
+    REQUIRE(shots.start(components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::top }, Shots::video(),
+        akira::play::ui::GameBanner(notice))));
+    CHECK(shots.shows("game-banner"));
+    CHECK(!shots.focused().has_value());
+    CHECK(shots.write("strip_weak"));
+    notice.set({ .title = shots.text().text("akira/stream/link_lost"),
+        .detail = shots.text().format("akira/stream/link_lost_detail", "PS5 du salon", 27),
+        .symbol = "wifi_off",
+        .working = true });
+    REQUIRE(shots.settle());
+    CHECK(shots.write("strip_lost"));
+}
+
+TEST(arisa_menu_offers_a_lighter_picture_while_the_network_is_weak)
+{
+    for (const bool fromStrip : { true, false })
+    {
+        Shots shots;
+        shots.speak("fr");
+        REQUIRE(shots.start(shots.weakDock(fromStrip)));
+        CHECK(shots.shows("stream-dock.lighter"));
+        CHECK(shots.focusedWithin(fromStrip ? "stream-dock.lighter" : "stream-dock.continue"));
+        CHECK(shots.write(fromStrip ? "dock_lighter_first" : "dock_lighter"));
+        REQUIRE(shots.press("stream-dock.lighter"));
+        CHECK_EQ(shots.streamControls().lightened, 1);
+    }
+    Shots fine;
+    REQUIRE(fine.start(fine.streamDock()));
+    CHECK(!fine.shows("stream-dock.lighter"));
+}
+
+TEST(arisa_picture_settings_keep_the_two_screens_apart)
+{
+    using akira::play::StreamProfile;
+    using akira::play::VideoResolution;
+    Shots shots;
+    shots.speak("fr");
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    CHECK(shots.shows("picture.screen"));
+    CHECK(shots.write("picture_handheld"));
+    const auto bitrate = [&](StreamProfile which) { return shots.pictureOptions().profile(which).bitrate(); };
+    const int handheld = bitrate(StreamProfile::Local);
+    const int tv = bitrate(StreamProfile::LocalTv);
+    REQUIRE(shots.slide("picture.screen", 0.9F, 0.9F));
+    REQUIRE(shots.settle(60));
+    CHECK(shots.write("picture_tv"));
+    REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.97F));
+    CHECK_EQ(bitrate(StreamProfile::Local), handheld);
+    CHECK(bitrate(StreamProfile::LocalTv) > tv);
+
+    // On a TV the page starts with what is on the TV.
+    Shots docked;
+    docked.upkeep().onTv = true;
+    docked.model.ready();
+    docked.showHouse();
+    docked.model.showSettings(true);
+    REQUIRE(docked.start(docked.shell()));
+    REQUIRE(docked.settingsTab(2));
+    const int before = docked.pictureOptions().profile(StreamProfile::LocalTv).bitrate();
+    REQUIRE(docked.slide("picture.bitrate", 0.5F, 0.97F));
+    CHECK(docked.pictureOptions().profile(StreamProfile::LocalTv).bitrate() > before);
+}
+
+TEST(arisa_card_puts_playing_first_and_deleting_away)
+{
+    Shots shots;
+    shots.speak("fr");
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.learn({ .address = "192.168.20.50", .systemDns = { "192.168.20.1" }, .akiraDns = { "1.1.1.1" },
+        .psn = akira::network::NetworkFacts::Psn::Reachable });
+    REQUIRE(shots.start(shots.shell()));
+    CHECK(shots.write("home_fr"));
+    CHECK(shots.focusedWithin("Living room.primary"));
+    CHECK(!shots.shows("Living room.delete"));
+    CHECK(shots.shows("Living room.edit"));
 }
 
 TEST(arisa_shot_card_focus_walk)

@@ -27,6 +27,10 @@
 #include "play/connect_timeline.hpp"
 #include "play/session_hold.hpp"
 #include "play/connection.hpp"
+#include "play/battery_watch.hpp"
+#include "play/game_recovery.hpp"
+#include "play/weak_link.hpp"
+#include "play/ui/game_notice.hpp"
 #include "play/session_ending.hpp"
 #include "play/stream_launcher.hpp"
 #include "play/ui/connecting_screen.hpp"
@@ -87,6 +91,7 @@ public:
     void cancel() override;
     void reconnect() override;
     void restart() override;
+    void lighten() override;
     void resume() override;
     void leave(bool rest) override;
     void goHome() override;
@@ -100,6 +105,7 @@ public:
 
     void onConnectProgress(const libchiaking::play::ConnectProgress& progress) override;
     void onPlaying() override;
+    void onSilence(bool silent) override;
     void onEnded(const libchiaking::play::Outcome& outcome) override;
     void onRefused(const libchiaking::play::StartRefusal& refusal) override;
     void onLoginPinNeeded(bool previousWasWrong) override;
@@ -113,8 +119,12 @@ private:
     static constexpr std::size_t connectLogLines = 100;
     static constexpr std::chrono::seconds tunnelPatience{20};
     static constexpr std::chrono::seconds healthEvery{30};
-    /// How many times one start may begin again because its tunnel went away.
-    static constexpr int tunnelRestarts = 3;
+    static constexpr std::chrono::seconds batteriesEvery{10};
+    static constexpr std::chrono::milliseconds linkEvery{500};
+    /// How long the player is offered a lighter picture before the strip leaves.
+    static constexpr std::chrono::seconds offerLasts{10};
+    /// A dock that was just plugged in switches back and forth for a moment.
+    static constexpr std::chrono::seconds screenSettles{2};
 
     struct TunnelWait {
         consoles::Host* target;
@@ -128,6 +138,19 @@ private:
     auto withoutTunnel(const consoles::Host& target) const -> bool;
     auto unreachableText(const consoles::Host* target) const -> std::optional<std::string>;
 
+    void startAgain();
+    void followTrouble();
+    void describeTrouble();
+    void askAboutTrouble();
+    void troubleAnswered();
+    void restartAsked();
+    void followLink();
+    void followScreen();
+    void screenAnswered(bool change);
+    void followBatteries();
+    void showBanner();
+    /// Whether something already has the player's attention over the game.
+    auto busy() const -> bool;
     void begin(consoles::Host& host);
     void askAboutFileLogging(consoles::Host& host);
     void fileLoggingAnswered(bool turnOff);
@@ -193,7 +216,18 @@ private:
     std::vector<play::CouchTable::Pad> loggedPads;
     Clock::time_point padsAt{};
     bool throughTunnel = false;
-    int tunnelRestartsLeft = tunnelRestarts;
+    play::GameRecovery recovery;
+    play::WeakLink weakLink;
+    Clock::time_point linkAt{};
+    std::optional<Clock::time_point> offerUntil;
+    play::BatteryWatch batteries;
+    Clock::time_point batteriesAt{};
+    play::Screen screen = play::Screen::Handheld;
+    std::optional<Clock::time_point> screenSince;
+    /// The player chose to wait: the strip at the top says the rest.
+    bool troubleKnown = false;
+    play::ui::GameNotice::Shown notice;
+    play::ui::GameNotice::Shown screenNotice;
     play::ConnectFlow::Notice loggedNotice = play::ConnectFlow::Notice::None;
     std::shared_ptr<play::Connection> connection;
     std::optional<BackgroundWork::Pause> backgroundPause;
@@ -225,6 +259,9 @@ private:
     std::optional<::arisa::runtime::OverlayHandle> passcode;
     std::optional<::arisa::runtime::OverlayHandle> fileLogQuestion;
     std::optional<::arisa::runtime::OverlayHandle> loginPin;
+    std::optional<::arisa::runtime::OverlayHandle> trouble;
+    std::optional<::arisa::runtime::OverlayHandle> screenQuestion;
+    std::optional<::arisa::runtime::OverlayHandle> banner;
 };
 
 }

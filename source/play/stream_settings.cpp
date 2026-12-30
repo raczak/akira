@@ -7,6 +7,17 @@
 
 namespace akira::play {
 
+namespace {
+
+constexpr std::array<const char*, streamProfiles.size()> profileKeys{"local", "remote", "vpn", "local_tv", "remote_tv", "vpn_tv"};
+
+constexpr auto profileKey(StreamProfile profile) -> const char*
+{
+    return profileKeys[static_cast<std::size_t>(profile)];
+}
+
+}
+
 StreamSettings::StreamSettings(settings::SettingsStore& store, bool fsr4k)
     : store(store), fsr4k(fsr4k)
 {
@@ -22,9 +33,8 @@ StreamSettings::~StreamSettings()
 void StreamSettings::read(const toml::table& config)
 {
     const auto video = config["video"];
-    constexpr std::array<const char*, 3> keys{"local", "remote", "vpn"};
-    for (size_t i = 0; i < keys.size(); ++i) {
-        const auto profile = video[keys[i]];
+    for (size_t i = 0; i < profileKeys.size(); ++i) {
+        const auto profile = video[profileKeys[i]];
         Video& target = videos[i];
         if (auto val = profile["resolution"].value<std::string>())
             target.resolution = resolutionFromString(*val);
@@ -32,12 +42,15 @@ void StreamSettings::read(const toml::table& config)
             target.fps = fpsFromString(std::to_string(*val));
         if (auto val = profile["bitrate"].value<int64_t>())
             target.bitrate = static_cast<int>(*val);
-        else if (i < 2)
+        else if (routeOf(streamProfiles[i]) != StreamProfile::Vpn)
             target.bitrate = defaultBitrate(target.resolution);
         if (auto val = profile["fsr_enabled"].value<bool>())
             target.fsr = *val;
         target.fsrTarget = static_cast<int>(profile["fsr_target"].value_or(int64_t{0}));
     }
+    for (const StreamProfile route : {StreamProfile::Local, StreamProfile::Remote, StreamProfile::Vpn})
+        if (video[profileKey(route)] && !video[profileKey(shownOn(route, Screen::Tv))])
+            splitScreens(route);
     zeroCopy = video["zero_copy"].value_or(false);
     softwareHevcDecode = video["software_hevc"].value_or(false);
     renderer = video["renderer"].value_or(std::string("drako3d")) == "vulkan"
@@ -81,8 +94,7 @@ void StreamSettings::read(const toml::table& config)
 void StreamSettings::write(toml::table& config) const
 {
     toml::table& video = settings::SettingsStore::table(config, "video");
-    constexpr std::array<const char*, 3> keys{"local", "remote", "vpn"};
-    for (size_t i = 0; i < keys.size(); ++i) {
+    for (size_t i = 0; i < profileKeys.size(); ++i) {
         const Video& source = videos[i];
         toml::table profile;
         profile.insert("resolution", toString(source.resolution));
@@ -90,7 +102,7 @@ void StreamSettings::write(toml::table& config) const
         profile.insert("bitrate", source.bitrate);
         profile.insert("fsr_enabled", source.fsr);
         profile.insert("fsr_target", source.fsrTarget);
-        video.insert(keys[i], std::move(profile));
+        video.insert(profileKeys[i], std::move(profile));
     }
     video.insert("zero_copy", zeroCopy);
     video.insert("software_hevc", softwareHevcDecode);
@@ -132,14 +144,38 @@ void StreamSettings::write(toml::table& config) const
         settings::SettingsStore::table(config, "debug").insert("unlock_bitrate_max", true);
 }
 
-const StreamSettings::Video& StreamSettings::video(StreamProfile profile) const
+void StreamSettings::splitScreens(StreamProfile route)
 {
-    switch (profile) {
-        case StreamProfile::Remote: return remote();
-        case StreamProfile::Vpn: return vpn();
-        case StreamProfile::Local:
-        default: return local();
+    // Settings from before each screen had a picture of its own.
+    Video& handheld = video(route);
+    Video& tv = video(shownOn(route, Screen::Tv));
+    if (toInt(handheld.resolution) < toInt(VideoResolution::P720)) {
+        // A picture this small was chosen for the network, which is the same on both screens.
+        tv = handheld;
+        return;
     }
+    if (toInt(handheld.resolution) == toInt(VideoResolution::P720)) {
+        tv.fps = handheld.fps;
+        return;
+    }
+    // More than the handheld screen can show was meant for the TV.
+    tv = handheld;
+    handheld = Video{.resolution = VideoResolution::P720, .fps = tv.fps,
+                     .bitrate = std::min(tv.bitrate, defaultBitrate(VideoResolution::P720))};
+}
+
+auto StreamSettings::picture(StreamProfile profile) const -> StreamPicture
+{
+    const Video& kept = video(profile);
+    return StreamPicture{.resolution = kept.resolution, .fps = kept.fps, .bitrate = kept.bitrate};
+}
+
+void StreamSettings::setPicture(StreamProfile profile, StreamPicture chosen)
+{
+    Video& kept = video(profile);
+    kept.resolution = chosen.resolution;
+    kept.fps = chosen.fps;
+    kept.bitrate = chosen.bitrate;
 }
 
 int StreamSettings::defaultBitrate(VideoResolution resolution) const
@@ -202,22 +238,12 @@ bool StreamSettings::fsrEnabled(StreamProfile profile) const
 
 int StreamSettings::fsrTarget(StreamProfile profile) const
 {
-    switch (profile) {
-        case StreamProfile::Local: return local().fsrTarget;
-        case StreamProfile::Remote: return remote().fsrTarget;
-        case StreamProfile::Vpn: return vpn().fsrTarget;
-        default: return 0;
-    }
+    return video(profile).fsrTarget;
 }
 
 void StreamSettings::setFsrTarget(StreamProfile profile, int height)
 {
-    switch (profile) {
-        case StreamProfile::Local: local().fsrTarget = height; break;
-        case StreamProfile::Remote: remote().fsrTarget = height; break;
-        case StreamProfile::Vpn: vpn().fsrTarget = height; break;
-        default: break;
-    }
+    video(profile).fsrTarget = height;
 }
 
 int StreamSettings::rcasStrength() const

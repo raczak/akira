@@ -31,7 +31,7 @@
   },
   "settings/autoReconnect": {
     "title": "自动重连",
-    "body": "Akira 重新获得焦点时，询问是否重连已断开的直接远程游玩会话。",
+    "body": "连接中断，或从休眠、HOME 菜单返回时，自动恢复游戏。akira 会尝试几次，然后询问你。",
     "image": ""
   },
   "settings/hideAccountName": {

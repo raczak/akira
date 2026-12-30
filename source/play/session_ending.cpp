@@ -35,6 +35,29 @@ bool SessionEnding::endsPlayTime() const
                     quit->reason() == ConsoleQuit::Reason::trial_ended);
 }
 
+bool SessionEnding::dropped() const
+{
+    if (situation.duringConnect || stopped() || unpaired() || endsPlayTime())
+        return false;
+    if (const auto& quit = outcome.quit(); quit && (quit->reason() == ConsoleQuit::Reason::console_in_use ||
+                                                    quit->reason() == ConsoleQuit::Reason::console_disconnected ||
+                                                    quit->reason() == ConsoleQuit::Reason::console_shut_down))
+        return false;
+    switch (outcome.cause().value_or(EndReason::Cause::invalid_state))
+    {
+        case EndReason::Cause::connection_lost:
+        case EndReason::Cause::control_network_failure:
+        case EndReason::Cause::control_timeout:
+        case EndReason::Cause::route_failed:
+        case EndReason::Cause::session_request_network_failure:
+        case EndReason::Cause::session_request_timeout:
+        case EndReason::Cause::session_request_connection_refused:
+            return true;
+        default:
+            return false;
+    }
+}
+
 const char* SessionEnding::reasonKey() const
 {
     const auto& quit = outcome.quit();

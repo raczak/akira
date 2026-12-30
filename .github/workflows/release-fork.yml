@@ -1,0 +1,99 @@
+name: Release a fork (Switch)
+
+# Publishes what the updater of a build made from a fork looks for: a release
+# with akira.nro and SHA256SUMS. The notes are the message of the tag.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: read-all
+
+jobs:
+  release:
+    if: github.repository != 'chiaki-ng/akira'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Derive version and channel from tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          CORE=$(sed -n 's/^set(AKIRA_VERSION_NX "\(.*\)")$/\1/p' cmake/version.cmake)
+          VERSION="${TAG#v}"
+          PRERELEASE=""
+          CHANNEL="stable"
+          if [[ "$VERSION" == *-* ]]; then
+            PRERELEASE="${VERSION#*-}"
+            CHANNEL="rc"
+          fi
+          if [ "${VERSION%%-*}" != "$CORE" ]; then
+            echo "::error::Tag ${TAG} does not match cmake/version.cmake ${CORE}"
+            exit 1
+          fi
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "channel=${CHANNEL}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Name the builder image
+        id: image
+        run: echo "tag=$(make -s image-tag-nx)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the builder image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: docker/nx/Dockerfile
+          load: true
+          tags: ${{ steps.image.outputs.tag }}
+          cache-from: type=gha,scope=nx
+          cache-to: type=gha,mode=max,scope=nx
+
+      - name: Build Akira
+        env:
+          BUILD_CHANNEL: ${{ steps.version.outputs.channel }}
+          VERSION_PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: make build-arisa-nx
+
+      - name: Upload ELF artifact (debug symbols)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: akira-nx-elf-${{ github.ref_name }}
+          path: build/arisa-nx/akira.elf
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
+        run: |
+          # The checkout leaves the tag without its message.
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          git tag -l --format='%(contents:body)' "$TAG" > notes.md
+          cd build/arisa-nx
+          sha256sum akira.nro > SHA256SUMS
+          flags=()
+          if [ "$CHANNEL" = "rc" ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" akira.nro SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$TAG" --notes-file ../../notes.md "${flags[@]}"

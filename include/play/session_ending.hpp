@@ -23,6 +23,8 @@ public:
     Verdict verdict() const;
     bool duringConnect() const { return situation.duringConnect; }
     bool endsPlayTime() const;
+    /// Whether a game that was running was cut off, rather than ended by someone.
+    bool dropped() const;
     const char* reasonKey() const;
     const char* failureKey() const;
     const char* connectFailureKey() const;

@@ -41,7 +41,7 @@ void StreamLauncher::applyPadProfile()
 }
 
 auto StreamLauncher::open(consoles::Host& host, std::weak_ptr<ConnectionListener> listener, libchiaking::play::ConsoleHandover handover,
-    const std::string& context) -> std::expected<std::shared_ptr<Connection>, Failure>
+    const StreamPicture& wanted, const std::string& context) -> std::expected<std::shared_ptr<Connection>, Failure>
 {
     auto* signedIn = core.accounts();
     auto player = signedIn ? signedIn->activeUser() : nullptr;
@@ -50,7 +50,7 @@ auto StreamLauncher::open(consoles::Host& host, std::weak_ptr<ConnectionListener
     Picture picture;
     if (!player || !console)
         return std::unexpected(Failure::NotRegistered);
-    auto chosen = preferences.forConsole(host);
+    auto chosen = preferences.forConsole(host, wanted);
     if (!chosen)
         return std::unexpected(Failure::NoPreferences);
     chosen->handover = handover;

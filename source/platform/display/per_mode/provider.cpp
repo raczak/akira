@@ -15,6 +15,11 @@ void PerModeDisplayProvider::prepare()
         log::warning("switch: per-mode window size refused (0x{:x}), drawing at the default window size", rc);
 }
 
+bool PerModeDisplayProvider::docked() const
+{
+    return appletGetOperationMode() == AppletOperationMode_Console;
+}
+
 void PerModeDisplayProvider::streaming(bool active)
 {
     NWindow* window = nwindowGetDefault();

@@ -45,6 +45,8 @@ auto NetworkSection::body(composition::Context& context) const -> composition::E
     shown.push_back(rows.link(rows.text("akira/settings/custom_dns"),
         servers.empty() ? rows.text("akira/settings/custom_dns_system") : CustomDns::formatServers(servers), "",
         [edit] { edit->ask(settings::ui::SettingsModel::Entry::Dns); }));
+    if (const std::string system = model->parts().maintenance.systemDns(); !system.empty())
+        shown.push_back(rows.value(rows.text("akira/network/fact_system_dns"), system));
     return rows.section(rows.text("akira/settings/network"), std::move(shown));
 }
 

@@ -25,7 +25,6 @@ public:
 
 private:
     static auto fact(std::string label, ::arisa::composition::Element value) -> ::arisa::composition::Element;
-    static auto joined(const std::vector<std::string>& servers) -> std::string;
     auto psn() const -> ::arisa::composition::Element;
     auto orMissing(std::string text) const -> std::string;
 

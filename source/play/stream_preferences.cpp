@@ -25,14 +25,12 @@ StreamPreferences::StreamPreferences(const StreamSettings& stream, const network
 {
 }
 
-auto StreamPreferences::forConsole(consoles::Host& host) const -> std::optional<play::Preferences>
+auto StreamPreferences::forConsole(consoles::Host& host, const StreamPicture& wanted) const -> std::optional<play::Preferences>
 {
     const bool vpn = !host.isRemote() && wireGuard.isConnected();
-    const auto& stream = streamSettings;
-    const auto profile = vpn ? StreamProfile::Vpn : host.isRemote() ? StreamProfile::Remote : StreamProfile::Local;
-    uint32_t height = static_cast<uint32_t>(akira::play::toInt(stream.videoResolution(profile)));
-    const auto fps = static_cast<uint32_t>(akira::play::toInt(stream.videoFps(profile)));
-    const auto bitrate = static_cast<uint32_t>(std::clamp(stream.videoBitrate(profile),
+    uint32_t height = static_cast<uint32_t>(akira::play::toInt(wanted.resolution));
+    const auto fps = static_cast<uint32_t>(akira::play::toInt(wanted.fps));
+    const auto bitrate = static_cast<uint32_t>(std::clamp(wanted.bitrate,
         static_cast<int>(play::PictureRequest::minimum_bitrate_kbps),
         static_cast<int>(play::PictureRequest::maximum_bitrate_kbps)));
     const bool hevc = host.isPS5() && platformFactory.supplies(akira::platform::PlatformCapability::hevc);
@@ -106,6 +104,7 @@ auto StreamPreferences::tuned(play::PictureRequest picture, std::uint32_t takion
     preferences.internet = *internet;
     preferences.waking_wait = std::chrono::seconds(networkSettings.wakingWaitSeconds());
     preferences.in_use_wait = SessionHold::patience;
+    preferences.reconnect_after_drop = networkSettings.autoReconnect();
     return preferences;
 }
 

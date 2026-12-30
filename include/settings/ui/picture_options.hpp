@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include <arisa/composition/observable.hpp>
 
 #include "play/colour_adjustments.hpp"
@@ -18,9 +20,8 @@ namespace akira::settings::ui {
 class PictureOptions {
 public:
     struct Values {
-        play::PictureProfile local;
-        play::PictureProfile remote;
-        play::PictureProfile vpn;
+        /// In the order of play::StreamProfile.
+        std::array<play::PictureProfile, play::streamProfiles.size()> profiles;
         bool rcas = false;
         int rcasStrength = 0;
         play::ColourAdjustments colour;

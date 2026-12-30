@@ -31,7 +31,7 @@
   },
   "settings/autoReconnect": {
     "title": "自動重連",
-    "body": "Akira 重新獲得焦點時，詢問是否重連已斷開的直接遙控遊玩會話。",
+    "body": "連線中斷，或從休眠、HOME 選單返回時，自動恢復遊戲。akira 會嘗試幾次，然後詢問你。",
     "image": ""
   },
   "settings/hideAccountName": {

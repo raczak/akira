@@ -14,6 +14,9 @@
 #include "play/chiaki_core.hpp"
 #include "settings/developer_settings.hpp"
 #include "trophies/trophy_manager.hpp"
+#include "network/sony_dns_checker.hpp"
+#include "platform/factory.hpp"
+#include "platform/display/provider.hpp"
 #include "util/http.hpp"
 #include "util/http_pool.hpp"
 #include "util/text_format.hpp"
@@ -88,6 +91,19 @@ auto Upkeep::legacyProfile() const -> bool
 auto Upkeep::localSubnet() const -> std::string
 {
     return services.discovery.getLocalSubnetCidr();
+}
+
+auto Upkeep::systemDns() const -> std::string
+{
+    std::string shown;
+    for (const std::string& server : network::readNetworkFacts(services.dns).systemDns)
+        shown += (shown.empty() ? "" : ", ") + server;
+    return shown;
+}
+
+auto Upkeep::docked() const -> bool
+{
+    return services.platform.display().docked();
 }
 
 void Upkeep::restartDiscovery()

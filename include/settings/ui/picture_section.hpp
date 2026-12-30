@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include <arisa/composition/component.hpp>
@@ -20,6 +21,8 @@ class PictureSection final : public ::arisa::composition::Component {
 public:
     static constexpr ::arisa::composition::StateKey<play::StreamProfile> route{ "picture-route",
         play::StreamProfile::Local };
+    /// None until the player chooses: the screen being looked at.
+    static constexpr ::arisa::composition::StateKey<std::optional<play::Screen>> screen{ "picture-screen", std::nullopt };
 
     PictureSection(PictureOptions& options, SettingsModel& model, const HelpCatalog& help, const app::Strings& strings);
 
@@ -30,6 +33,7 @@ public:
 private:
     auto routePicker(::arisa::composition::StateHandle<play::StreamProfile> chosen, bool legacy) const
         -> ::arisa::composition::Element;
+    auto screenPicker(::arisa::composition::StateHandle<std::optional<play::Screen>> chosen) const -> ::arisa::composition::Element;
     auto adjustments(const SettingRows& rows) const -> ::arisa::composition::Element;
     auto renderer(const SettingRows& rows) const -> std::vector<::arisa::composition::Element>;
     auto stream(const play::PictureProfile& profile) const -> ::arisa::composition::Element;

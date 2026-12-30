@@ -9,6 +9,7 @@
 #include "play/colour_adjustments.hpp"
 #include "play/diagnostics_appearance.hpp"
 #include "play/renderer_kind.hpp"
+#include "play/stream_picture.hpp"
 #include "play/stream_profile.hpp"
 #include "play/video_mode.hpp"
 #include "play/volume.hpp"
@@ -37,6 +38,8 @@ public:
     VideoResolution vpnVideoResolution() const { return vpn().resolution; }
     void setVpnVideoResolution(VideoResolution value) { vpn().resolution = value; }
     VideoResolution videoResolution(StreamProfile profile) const { return video(profile).resolution; }
+    auto picture(StreamProfile profile) const -> StreamPicture;
+    void setPicture(StreamProfile profile, StreamPicture chosen);
 
     VideoFps localVideoFps() const { return local().fps; }
     void setLocalVideoFps(VideoFps value) { local().fps = value; }
@@ -67,6 +70,7 @@ public:
     bool vpnFsrEnabled() const { return vpn().fsr; }
     void setVpnFsrEnabled(bool enabled) { vpn().fsr = enabled; }
     bool fsrEnabled(StreamProfile profile) const;
+    void setFsrEnabled(StreamProfile profile, bool enabled) { video(profile).fsr = enabled; }
     int fsrTarget(StreamProfile profile) const;
     void setFsrTarget(StreamProfile profile, int height);
     int upscaleTargetHeight(StreamProfile profile, VideoResolution resolution) const;
@@ -126,21 +130,27 @@ private:
         Value fallback) -> Value;
 
     void read(const toml::table& config);
+    void splitScreens(StreamProfile route);
     Video& local() { return videos[0]; }
     const Video& local() const { return videos[0]; }
     Video& remote() { return videos[1]; }
     const Video& remote() const { return videos[1]; }
     Video& vpn() { return videos[2]; }
     const Video& vpn() const { return videos[2]; }
-    const Video& video(StreamProfile profile) const;
+    Video& video(StreamProfile profile) { return videos[static_cast<std::size_t>(profile)]; }
+    const Video& video(StreamProfile profile) const { return videos[static_cast<std::size_t>(profile)]; }
 
     settings::SettingsStore& store;
     bool fsr4k;
 
-    std::array<Video, 3> videos{{
+    /// In the order of StreamProfile.
+    std::array<Video, 6> videos{{
         {VideoResolution::P720, VideoFps::Fps60, 10000},
         {VideoResolution::P720, VideoFps::Fps60, 10000},
         {VideoResolution::P720, VideoFps::Fps30, 5000},
+        {VideoResolution::P1080, VideoFps::Fps60, 15000},
+        {VideoResolution::P1080, VideoFps::Fps60, 15000},
+        {VideoResolution::P1080, VideoFps::Fps30, 8000},
     }};
     bool bitrateUnlocked = false;
     bool rcas = false;

@@ -122,6 +122,8 @@ ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/consoles/ui/registration_progress.cpp \
                       $(CURDIR)/source/play/ui/connecting_screen.cpp \
                       $(CURDIR)/source/play/ui/stream_dock.cpp \
+                      $(CURDIR)/source/play/ui/game_notice.cpp \
+                      $(CURDIR)/source/play/stream_picture.cpp \
                       $(CURDIR)/source/play/ui/menu_hold_hint.cpp \
                       $(CURDIR)/source/play/ui/stats_board.cpp \
                       $(CURDIR)/source/play/ui/diagnostics_overlay.cpp \
@@ -223,6 +225,10 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/connect_words.cpp \
                 $(CURDIR)/source/play/connect_timeline.cpp \
                 $(CURDIR)/source/play/connect_flow.cpp \
+                $(CURDIR)/source/play/game_recovery.cpp \
+                $(CURDIR)/source/play/weak_link.cpp \
+                $(CURDIR)/source/play/battery_watch.cpp \
+                $(CURDIR)/source/play/stream_picture.cpp \
                 $(CURDIR)/source/play/session_ending.cpp \
                 $(CURDIR)/source/play/stream_route.cpp \
                 $(CURDIR)/source/play/menu_hold.cpp \

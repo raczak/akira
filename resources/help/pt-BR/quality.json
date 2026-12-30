@@ -79,6 +79,11 @@
     "body": "Escolha a qual conexão estas configurações de imagem se aplicam: sua rede doméstica ou o Jogo Remoto pela internet.",
     "image": ""
   },
+  "settings/screenFor": {
+    "title": "Tela",
+    "body": "Cada tela tem sua própria imagem. A tela do console não mostra mais que 720p, então pedir menos mantém a imagem estável; em uma TV a diferença aparece. O akira escolhe a certa ao iniciar o jogo.",
+    "image": ""
+  },
   "settings/upscaleTarget": {
     "title": "Ampliar para",
     "body": "O tamanho para o qual o FSR amplia. O akira pede ao console uma resolução menor e completa o resto. No Switch 2, 1440p e 2160p ficam disponíveis para TV 4K.",

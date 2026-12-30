@@ -31,7 +31,7 @@
   },
   "settings/autoReconnect": {
     "title": "Reconexão automática",
-    "body": "Oferece reconectar uma sessão direta de Jogo Remoto que caiu quando o Akira volta ao foco.",
+    "body": "Retoma sozinho um jogo cuja conexão caiu, ou quando você volta do repouso ou do menu HOME. O akira tenta algumas vezes e depois pergunta.",
     "image": ""
   },
   "settings/hideAccountName": {

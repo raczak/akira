@@ -26,6 +26,7 @@ public:
         bool triggers = false;
         bool motion = false;
         std::vector<int> batteries;
+        bool charging = false;
         std::uint16_t vendor = 0;
         std::uint16_t product = 0;
         bool claimable = false;

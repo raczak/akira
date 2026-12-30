@@ -59,6 +59,27 @@ bitrate = 2000
 fsr_enabled = true
 fsr_target = 720
 
+[video.local_tv]
+resolution = "1080p"
+fps = 60
+bitrate = 20000
+fsr_enabled = false
+fsr_target = 0
+
+[video.remote_tv]
+resolution = "720p"
+fps = 60
+bitrate = 9000
+fsr_enabled = true
+fsr_target = 1080
+
+[video.vpn_tv]
+resolution = "720p"
+fps = 30
+bitrate = 4000
+fsr_enabled = false
+fsr_target = 0
+
 [picture]
 dithering_enabled = true
 dithering_strength = 4.5
@@ -728,7 +749,9 @@ TEST(settings_store_converts_a_legacy_config)
         "rp_key_type = 1\n");
     {
         LoadedSettings settings(directory.path());
-        CHECK(settings.stream.localVideoResolution() == akira::play::VideoResolution::P1080);
+        // More than the handheld screen shows was meant for the TV.
+    CHECK(settings.stream.videoResolution(akira::play::StreamProfile::LocalTv) == akira::play::VideoResolution::P1080);
+    CHECK(settings.stream.localVideoResolution() == akira::play::VideoResolution::P720);
         CHECK(settings.stream.remoteVideoFps() == akira::play::VideoFps::Fps30);
         CHECK_EQ(settings.stream.localVideoBitrate(), 10000);
         CHECK_EQ(settings.network.companionPort(), 8080);

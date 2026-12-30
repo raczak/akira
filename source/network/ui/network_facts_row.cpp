@@ -28,8 +28,6 @@ auto NetworkFactsRow::body(composition::Context&) const -> composition::Element
     return components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::top,
                                   .spacing = theme::Space{ factSpacing } },
         fact(strings->text("akira/network/fact_ip"), components::Text(orMissing(facts.address))),
-        fact(strings->text("akira/network/fact_system_dns"), components::Text(orMissing(joined(facts.systemDns)))),
-        fact(strings->text("akira/network/fact_akira_dns"), components::Text(orMissing(joined(facts.akiraDns)))),
         fact(strings->text("akira/network/fact_psn"), psn()))
         .line_limit(1)
         .id(composition::ElementKey{ "network.facts" });
@@ -41,14 +39,6 @@ auto NetworkFactsRow::fact(std::string label, composition::Element value) -> com
                                   .spacing = theme::space::xxs },
         components::Text(std::move(label)).font(theme::Font::caption).foreground_style(theme::ColourRole::tertiary_label),
         std::move(value).font(theme::Font::footnote.monospaced_digit()).foreground_style(theme::ColourRole::secondary_label));
-}
-
-auto NetworkFactsRow::joined(const std::vector<std::string>& servers) -> std::string
-{
-    std::string text;
-    for (const std::string& server : servers)
-        text += (text.empty() ? "" : ", ") + server;
-    return text;
 }
 
 auto NetworkFactsRow::orMissing(std::string text) const -> std::string
