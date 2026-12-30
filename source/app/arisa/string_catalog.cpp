@@ -31,6 +31,8 @@ auto StringCatalog::shipped(std::string_view system) -> std::string
         return std::string(simplifiedChinese);
     if (std::ranges::contains(traditionalTags, system))
         return std::string(traditionalChinese);
+    if (std::ranges::contains(frenchTags, system))
+        return std::string(french);
     if (std::ranges::contains(brazilianTags, system))
         return std::string(brazilianPortuguese);
     if (system == fallbackLocale || system.starts_with("en-"))

@@ -10,7 +10,10 @@ class NoticeToast {
 public:
     static constexpr float streamingOpacity = 0.85F;
 
-    static auto attach(::arisa::composition::Element content, Notices& notices, bool streaming)
+    /// Covered keeps the shell the same tree while the game's own screen shows the notices.
+    enum class Place { Shell, Game, Covered };
+
+    static auto attach(::arisa::composition::Element content, Notices& notices, Place place)
         -> ::arisa::composition::Element;
 };
 

@@ -26,9 +26,11 @@
 #include <arisa/components/status/clock.hpp>
 #include <arisa/components/status/wireless.hpp>
 #include <arisa/components/text.hpp>
+#include <arisa/components/view_that_fits.hpp>
 #include <arisa/components/vstack.hpp>
 #include <arisa/components/zstack.hpp>
 #include <arisa/composition/binding.hpp>
+#include <arisa/composition/geometry_proxy.hpp>
 #include <arisa/controls/picker.hpp>
 #include <arisa/controls/picker_style.hpp>
 #include <arisa/controls/slider.hpp>
@@ -46,6 +48,7 @@
 #include <chrono>
 #include <cmath>
 #include <format>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -66,6 +69,8 @@ namespace theme = ::arisa::theme;
 
 const composition::StateKey<DiagnosticsReport> StreamDock::sampled{ "stream-dock-stats", DiagnosticsReport{} };
 const composition::StateKey<DiagnosticsAppearance> StreamDock::overlay{ "stream-dock-overlay", DiagnosticsAppearance{} };
+
+const composition::StateKey<StreamDock::Room> StreamDock::measured{ "stream-dock-room", Room{} };
 
 StreamDock::StreamDock(Session session, StreamCommands& commands, settings::ui::ControlOptions& controlOptions,
     Mapping& mapping, Couch* couch, const app::Strings& strings)
@@ -152,22 +157,38 @@ auto StreamDock::body(composition::Context& context) const -> composition::Eleme
         else
             commands->resume();
     };
+    const auto screen = context.state(measured);
+    const auto measuring = [screen](composition::Element whole) {
+        return std::move(whole)
+            .frame({ .max_width = composition::infinity, .max_height = composition::infinity, .alignment = composition::Alignment::bottom })
+            .on_geometry_change(
+                std::type_identity<Room>{},
+                [](const composition::GeometryProxy& proxy) { return Room{ .width = proxy.size().width, .height = proxy.size().height }; },
+                [screen](const Room& room) { screen.set(room); });
+    };
+    const bool known = screen.get().height > 0.0F;
+    const bool hints = !known || screen.get().height >= hintsFrom;
+    const Room room{ .width = known ? std::min(panelWidth, screen.get().width - margin) : panelWidth,
+        .height = known ? screen.get().height - chrome + (hints ? 0.0F : hintsHeight) : diagnosticsHeight + 2.0F * panelPadding };
     if (board.get())
-        return components::VStack(components::VStackOptions{ .spacing = theme::Space{ dockGap } }, mappingPanel(board))
-            .padding(theme::Edge::bottom, theme::Space{ dockBottom })
-            .on_exit_command(strings->text("akira/common/back"), resume)
-            .id(composition::ElementKey{ "stream-dock" });
+        return measuring(components::VStack(components::VStackOptions{ .spacing = theme::Space{ dockGap } }, mappingPanel(board, room))
+                .padding(theme::Edge::bottom, theme::Space{ dockBottom })
+                .on_exit_command(strings->text("akira/common/back"), resume)
+                .id(composition::ElementKey{ "stream-dock" }));
+    std::vector<composition::Element> rows;
     const auto turn = [chosen, count = static_cast<int>(shown.size())](int step) {
         if (count > 0)
             chosen.set((std::clamp(chosen.get(), 0, count - 1) + step + count) % count);
     };
     const composition::FocusBinding<bool> resting = context.state(continuing);
+    rows.push_back(panel(current, stats.get(), mode, chosenTopic, pad, board, look, heard, resting, room));
+    rows.push_back(dock(chosen, shown));
+    if (hints)
+        rows.push_back(composition::Element(components::HintBar())
+                           .foreground_style(theme::ColourRole::secondary_label)
+                           .id(composition::ElementKey{ "stream-dock.hints" }));
     composition::Element menu =
-        components::VStack(components::VStackOptions{ .spacing = theme::Space{ dockGap } },
-            panel(current, stats.get(), mode, chosenTopic, pad, board, look, heard, resting), dock(chosen, shown),
-            composition::Element(components::HintBar())
-                .foreground_style(theme::ColourRole::secondary_label)
-                .id(composition::ElementKey{ "stream-dock.hints" }))
+        components::VStack(components::VStackOptions{ .spacing = theme::Space{ dockGap } }, std::move(rows))
             .padding(theme::Edge::bottom, theme::Space{ dockBottom })
             .default_focus(resting, true)
             .on_command(provider::Button::l, strings->text("akira/stream_menu/previous_tab"), [turn] { turn(-1); })
@@ -175,15 +196,14 @@ auto StreamDock::body(composition::Context& context) const -> composition::Eleme
             .on_exit_command(strings->text("akira/stream_menu/hint_resume"), resume)
             .task([stats, commands = commands] { return refresh(stats, commands); })
             .id(composition::ElementKey{ "stream-dock" });
-    return components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::bottom },
+    return measuring(components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::bottom },
         composition::Element(components::ShapeView(theme::Shape::rectangle())
                 .fill(theme::ColourValue(theme::Colour::hex(0x000000)).opacity(dimming)))
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
             .on_tap_gesture(resume)
             .accessibility_hidden(true)
             .id(composition::ElementKey{ "stream-dock.outside" }),
-        std::move(menu))
-        .frame({ .max_width = composition::infinity, .max_height = composition::infinity });
+        std::move(menu)));
 }
 
 auto StreamDock::refresh(composition::StateHandle<DiagnosticsReport> stats, StreamCommands* commands) -> async::Task<void>
@@ -211,7 +231,7 @@ auto StreamDock::dock(composition::StateHandle<int> chosen, const std::vector<Pa
         .id(composition::ElementKey{ "stream-dock.tabs" });
 }
 
-auto StreamDock::mappingPanel(composition::StateHandle<bool> board) const -> composition::Element
+auto StreamDock::mappingPanel(composition::StateHandle<bool> board, Room room) const -> composition::Element
 {
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ panelSpacing } },
@@ -221,9 +241,9 @@ auto StreamDock::mappingPanel(composition::StateHandle<bool> board) const -> com
                 .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
                 .id(composition::ElementKey{ "stream-dock.mapping-back" }),
             components::Text(strings->text("akira/remap/title")).font(theme::Font::title2).font_weight(theme::Font::Weight::semibold)),
-        components::ScrollView(ButtonBoardView(*mapping, *strings, false)).frame({ .max_height = mappingHeight }))
+        components::ScrollView(ButtonBoardView(*mapping, *strings, false)).frame({ .max_height = std::min(mappingHeight, room.height) }))
         .padding(theme::Space{ panelPadding })
-        .frame({ .width = panelWidth, .alignment = composition::Alignment::leading })
+        .frame({ .width = room.width, .alignment = composition::Alignment::leading })
         .background(theme::ColourValue(theme::ColourRole::window_background).opacity(scrimOpacity),
             components::GlassPanel::shape(components::PanelRadius::large))
         .glass_panel(components::PanelRadius::large)
@@ -233,25 +253,36 @@ auto StreamDock::mappingPanel(composition::StateHandle<bool> board) const -> com
 auto StreamDock::panel(Panel shown, const DiagnosticsReport& report, composition::StateHandle<DiagnosticsAppearance> look,
     composition::StateHandle<int> chosenTopic, const settings::ui::ControlOptions::Values& pad,
     composition::StateHandle<bool> board, const std::optional<settings::ui::PictureOptions::Values>& values,
-    const std::optional<settings::ui::SoundOptions::Values>& heard, composition::FocusBinding<bool> resting) const
+    const std::optional<settings::ui::SoundOptions::Values>& heard, composition::FocusBinding<bool> resting, Room room) const
     -> composition::Element
 {
-    composition::Element content = powerPanel(report, resting);
-    if (shown == Panel::Statistics)
-        content = statsPanel(report, look, chosenTopic);
-    else if (shown == Panel::Controls)
-        content = controlsPanel(pad, board);
-    else if (shown == Panel::Players && couch)
-        content = PlayersPanel(*couch, *strings);
-    else if (shown == Panel::Stream && values)
-        content = streamPanel(*values);
-    else if (shown == Panel::Colour && values)
-        content = colourPanel(values->colour);
-    else if (shown == Panel::Sound && heard)
-        content = soundPanel(heard->volume);
+    const float tallest = room.height - 2.0F * panelPadding;
+    const auto build = [&](bool scrolls) -> composition::Element {
+        if (shown == Panel::Controls)
+            return controlsPanel(pad, board);
+        if (shown == Panel::Players && couch)
+            return PlayersPanel(*couch, *strings);
+        if (shown == Panel::Stream && values)
+            return streamPanel(*values);
+        if (shown == Panel::Colour && values)
+            return colourPanel(values->colour);
+        if (shown == Panel::Sound && heard)
+            return soundPanel(heard->volume);
+        return powerPanel(report, resting, room.width - (scrolls ? 2.0F * ringMargin : 0.0F));
+    };
+    // A scrolling panel clips at its edge, so the focus ring needs its own margin there.
+    const auto fitted = [&](float inset) {
+        return build(inset > 0.0F)
+            .frame({ .width = room.width - 2.0F * (panelPadding + inset), .alignment = composition::Alignment::leading })
+            .padding(theme::Space{ inset });
+    };
+    composition::Element content = shown == Panel::Statistics
+        ? statsPanel(report, look, chosenTopic, std::min(diagnosticsHeight, tallest))
+        : composition::Element(components::ViewThatFits(composition::Axes::vertical, fitted(0.0F), components::ScrollView(fitted(ringMargin))))
+              .frame({ .max_height = tallest });
     return std::move(content)
         .padding(theme::Space{ panelPadding })
-        .frame({ .width = panelWidth, .alignment = composition::Alignment::leading })
+        .frame({ .width = room.width, .alignment = composition::Alignment::leading })
         .background(theme::ColourValue(theme::ColourRole::window_background).opacity(scrimOpacity),
             components::GlassPanel::shape(components::PanelRadius::large))
         .glass_panel(components::PanelRadius::large)
@@ -277,11 +308,12 @@ auto StreamDock::sessionHeader(const DiagnosticsReport& report) const -> composi
     if (quality)
     {
         facts.push_back(components::ShapeView(theme::Shape::circle()).fill(quality->second).frame({ .width = 9.0F, .height = 9.0F }));
-        facts.push_back(components::Text(quality->first));
+        facts.push_back(components::Text(quality->first).line_limit(1));
         facts.push_back(components::Text("\xc2\xb7"));
     }
     facts.push_back(components::Text(strings->format("akira/stream_menu/playing_for", report.uptime()))
-                        .font(theme::Font::callout.monospaced_digit()));
+                        .font(theme::Font::callout.monospaced_digit())
+                        .line_limit(1));
     return components::HStack(components::HStackOptions{ .spacing = theme::space::md },
         components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                .spacing = theme::Space{ 4.0F } },
@@ -294,7 +326,8 @@ auto StreamDock::sessionHeader(const DiagnosticsReport& report) const -> composi
             components::status::Wireless(theme::Font::callout),
             components::status::Battery(theme::Font::callout.monospaced_digit(), theme::Font::callout),
             components::status::Clock(theme::Font::callout.monospaced_digit()))
-            .foreground_style(theme::ColourRole::secondary_label))
+            .foreground_style(theme::ColourRole::secondary_label)
+            .layout_priority(1.0))
         .id(composition::ElementKey{ "stream-dock.session" });
 }
 
@@ -316,22 +349,22 @@ auto StreamDock::sessionChoice(const char* key, const char* image, std::string i
         .id(composition::ElementKey{ std::move(id) });
 }
 
-auto StreamDock::powerPanel(const DiagnosticsReport& report, composition::FocusBinding<bool> resting) const -> composition::Element
+auto StreamDock::powerPanel(const DiagnosticsReport& report, composition::FocusBinding<bool> resting, float width) const -> composition::Element
 {
     StreamCommands* sink = commands;
     const int count = 1 + (session.homeOffered ? 1 : 0) + (session.sleepOffered ? 1 : 0);
-    const float width = (panelWidth - 2.0F * panelPadding - tileSpacing * static_cast<float>(count - 1)) / static_cast<float>(count)
+    const float each = (width - 2.0F * panelPadding - tileSpacing * static_cast<float>(count - 1)) / static_cast<float>(count)
         - choiceInset;
     std::vector<composition::Element> choices;
     if (session.homeOffered)
-        choices.push_back(sessionChoice("akira/stream_menu/go_home", "home", "stream-dock.home", width, [sink] {
+        choices.push_back(sessionChoice("akira/stream_menu/go_home", "home", "stream-dock.home", each, [sink] {
             sink->goHome();
             sink->resume();
         }));
     if (session.sleepOffered)
-        choices.push_back(sessionChoice("akira/stream_menu/opt_disconnect_sleep", "dark_mode", "stream-dock.sleep", width,
+        choices.push_back(sessionChoice("akira/stream_menu/opt_disconnect_sleep", "dark_mode", "stream-dock.sleep", each,
             [sink] { sink->leave(true); }));
-    choices.push_back(sessionChoice("akira/stream_menu/opt_disconnect", "logout", "stream-dock.disconnect", width,
+    choices.push_back(sessionChoice("akira/stream_menu/opt_disconnect", "logout", "stream-dock.disconnect", each,
         [sink] { sink->leave(false); }));
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                   .spacing = theme::Space{ panelSpacing } },
@@ -692,7 +725,7 @@ auto StreamDock::layoutKey(DiagnosticsAppearance::Layout layout) -> const char*
 }
 
 auto StreamDock::statsPanel(const DiagnosticsReport& report, composition::StateHandle<DiagnosticsAppearance> look,
-    composition::StateHandle<int> chosenTopic) const -> composition::Element
+    composition::StateHandle<int> chosenTopic, float height) const -> composition::Element
 {
     std::vector<composition::Element> rows;
     rows.push_back(components::Text(strings->text("akira/diagnostics/title"))
@@ -721,7 +754,7 @@ auto StreamDock::statsPanel(const DiagnosticsReport& report, composition::StateH
                                                          .spacing = theme::Space{ panelSpacing } },
                                       std::move(rows))
                                       .frame({ .max_width = composition::infinity, .alignment = composition::Alignment::top_leading }))
-        .frame({ .height = diagnosticsHeight, .alignment = composition::Alignment::top_leading });
+        .frame({ .height = height, .alignment = composition::Alignment::top_leading });
 }
 
 auto StreamDock::labelled(const char* key, composition::Element control) const -> composition::Element

@@ -738,6 +738,7 @@
 "akira/settings/ipc_stats_desc" = "通過 IPC 服務提供統計數據，供系統模組讀取。請勿使用，僅供開發者"
 "akira/settings/kbps" = "{0} kbps"
 "akira/settings/lang_en" = "English"
+"akira/settings/lang_fr" = "Français"
 "akira/settings/lang_pt_br" = "Português (Brasil)"
 "akira/settings/lang_system" = "跟隨系統"
 "akira/settings/lang_zh_hans" = "簡體中文"

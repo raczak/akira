@@ -244,6 +244,11 @@ auto ConsoleCard::tag() const -> composition::Element
         key = "akira/hosts/route_away";
         symbol = "lock";
     }
+    else if (missingLocally())
+    {
+        key = "akira/hosts/missing_locally";
+        symbol = "wifi_find";
+    }
     if (const char* closed = ConsoleShelf::gateKey(card.gate))
     {
         key = closed;
@@ -348,12 +353,6 @@ auto ConsoleCard::actions() const -> composition::Element
     if (std::ranges::contains(card.options, ConsoleEntry::Option::Ignore))
         row.push_back(iconButton("visibility_off", "akira/hosts/ignore_console", "akira/common/ignore", card.catalogName + ".ignore", false,
             [commands = commands, name = card.catalogName] { commands->ignore(name); }));
-    if (missingLocally() && !card.away && card.gate == ConsoleShelf::Gate::Open)
-        row.push_back(components::Text(strings->text("akira/hosts/missing_locally"))
-                          .font(theme::Font::callout)
-                          .foreground_style(theme::ColourRole::secondary_label)
-                          .line_limit(1)
-                          .padding(theme::Edge::leading, theme::Space{ 4.0F }));
     return components::HStack(components::HStackOptions{ .spacing = theme::space::md }, std::move(row));
 }
 

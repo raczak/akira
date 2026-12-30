@@ -51,8 +51,9 @@ private:
 
 TEST(arisa_language_follows_the_setting_then_the_console)
 {
-    const std::vector<std::string> french{ "fr" };
-    const std::vector<std::string> chinese{ "fr", "zh-CN" };
+    const std::vector<std::string> french{ "fr-CA" };
+    const std::vector<std::string> german{ "de" };
+    const std::vector<std::string> chinese{ "de", "zh-CN" };
     const std::vector<std::string> british{ "en-GB" };
     const std::vector<std::string> traditional{ "zh-TW" };
     const std::vector<std::string> brazilian{ "pt" };
@@ -60,7 +61,8 @@ TEST(arisa_language_follows_the_setting_then_the_console)
     CHECK(StringCatalog::resolve("zh-Hans", french) == "zh-Hans");
     CHECK(StringCatalog::resolve("", chinese) == "zh-Hans");
     CHECK(StringCatalog::resolve("", british) == "en-GB");
-    CHECK(StringCatalog::resolve("", french) == "en");
+    CHECK(StringCatalog::resolve("", french) == "fr");
+    CHECK(StringCatalog::resolve("", german) == "en");
     CHECK(StringCatalog::resolve("", traditional) == "zh-Hant");
     CHECK(StringCatalog::resolve("", brazilian) == "pt-BR");
     CHECK(StringCatalog::resolve("", {}) == "en");
@@ -74,6 +76,8 @@ TEST(arisa_language_choice_reaches_the_string_catalog)
     strings.choose("zh-Hans");
     CHECK(strings.language() == "zh-Hans");
     CHECK(strings.text("akira/common/cancel") == "取消");
+    strings.choose("fr");
+    CHECK(strings.text("akira/common/cancel") == "Annuler");
     strings.choose("en-US");
     CHECK(strings.text("akira/common/cancel") == "Cancel");
     strings.choose("");

@@ -18,6 +18,7 @@ class StringCatalog final : public app::Strings {
 public:
     static constexpr std::string_view directory = "strings";
     static constexpr std::string_view fallbackLocale = "en";
+    static constexpr std::string_view french = "fr";
     static constexpr std::string_view simplifiedChinese = "zh-Hans";
     static constexpr std::string_view traditionalChinese = "zh-Hant";
     static constexpr std::string_view brazilianPortuguese = "pt-BR";
@@ -41,6 +42,7 @@ private:
 
     static constexpr std::array<std::string_view, 4> simplifiedTags{ "zh-Hans", "zh-CN", "zh-SG", "zh" };
     static constexpr std::array<std::string_view, 4> traditionalTags{ "zh-Hant", "zh-TW", "zh-HK", "zh-MO" };
+    static constexpr std::array<std::string_view, 5> frenchTags{ "fr", "fr-FR", "fr-CA", "fr-BE", "fr-CH" };
     static constexpr std::array<std::string_view, 2> brazilianTags{ "pt-BR", "pt" };
 
     ::arisa::text::StringCatalog catalog;

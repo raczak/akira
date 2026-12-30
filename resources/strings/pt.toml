@@ -738,6 +738,7 @@
 "akira/settings/ipc_stats_desc" = "Expõe estatísticas via IPC para um sysmodule. Não use, só para desenvolvedores"
 "akira/settings/kbps" = "{0} kbps"
 "akira/settings/lang_en" = "English"
+"akira/settings/lang_fr" = "Français"
 "akira/settings/lang_pt_br" = "Português (Brasil)"
 "akira/settings/lang_system" = "Padrão do sistema"
 "akira/settings/lang_zh_hans" = "简体中文"

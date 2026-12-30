@@ -17,16 +17,17 @@ namespace components = ::arisa::components;
 namespace composition = ::arisa::composition;
 namespace theme = ::arisa::theme;
 
-auto NoticeToast::attach(composition::Element content, Notices& notices, bool streaming) -> composition::Element
+auto NoticeToast::attach(composition::Element content, Notices& notices, Place place) -> composition::Element
 {
     Notices* held = &notices;
-    composition::Binding<std::optional<Notices::Notice>> shown([held] { return held->view().get(); },
-        [held](std::optional<Notices::Notice> value) {
-            if (!value)
+    composition::Binding<std::optional<Notices::Notice>> shown(
+        [held, place] { return place == Place::Covered ? std::nullopt : held->view().get(); },
+        [held, place](std::optional<Notices::Notice> value) {
+            if (!value && place != Place::Covered)
                 held->clear();
         });
     composition::ToastOptions placement{ .alignment = composition::Alignment::top };
-    if (streaming)
+    if (place == Place::Game)
         placement.tint = theme::ColourValue(theme::ColourRole::orange).opacity(streamingOpacity);
     return std::move(content).toast(std::move(shown), std::chrono::seconds{ 3 }, placement,
         [](const Notices::Notice& notice) { return components::Text(notice.text).font(theme::Font::subheadline); });

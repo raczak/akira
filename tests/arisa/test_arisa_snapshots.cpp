@@ -412,6 +412,8 @@ public:
     Shots& operator=(const Shots&) = delete;
 
     std::optional<float> uiScale;
+
+    void speak(std::string_view language) { strings->choose(language); }
     std::optional<arisa::theme::DynamicTypeSize> typeSize;
 
     auto slide(std::string_view key, float from, float to) -> bool
@@ -685,6 +687,24 @@ public:
         return settle();
     }
 
+    void playedLately(akira::consoles::ui::RecentShelf& recent, const std::string& console)
+    {
+        using akira::consoles::RecentPlay;
+        std::vector<RecentPlay::Title> titles;
+        for (const char* name : { "Astro Bot", "Returnal", "Ghost of Tsushima", "Gran Turismo 7", "Sackboy" })
+            titles.push_back(RecentPlay::Title{ .titleId = name, .name = name, .lastUsed = RecentPlay::Clock::now(), .recentlyPlayed = true });
+        recent.show(console, console, RecentPlay(std::move(titles)));
+        parts.recent = &recent;
+    }
+
+    void closeDock()
+    {
+        dockShown.reset();
+        dockPassed.reset();
+        streamBlocked.reset();
+        exclusive.reset();
+    }
+
     void streamWithDock()
     {
         using Control = akira::play::StreamControls::Control;
@@ -940,6 +960,7 @@ private:
             for (const auto& entry : std::filesystem::directory_iterator(resources / "img" / folder))
                 add("img/" + std::string(folder) + "/" + entry.path().filename().string(), entry.path());
         add("strings/en.toml", resources / "strings" / "en.toml");
+        add("strings/fr.toml", resources / "strings" / "fr.toml");
     }
 
     void seedLogs()
@@ -1709,6 +1730,152 @@ TEST(arisa_menu_shoulders_turn_the_tabs_and_a_touch_outside_resumes)
         CHECK(shots.heightOf(key) >= 60.0F);
 }
 
+TEST(arisa_menu_stays_on_the_screen_at_every_scale_in_french)
+{
+    using Size = arisa::theme::DynamicTypeSize;
+    std::size_t failures = 0;
+    for (const float scale : { 1.0F, 1.25F, 1.5F, 2.0F })
+        for (const Size size : { Size::large, Size::xxx_large })
+        {
+            Shots shots;
+            shots.speak("fr");
+            shots.uiScale = scale;
+            shots.typeSize = size;
+            REQUIRE(shots.start(shots.streamDock()));
+            for (std::size_t tab = 0; tab < 5; ++tab)
+            {
+                REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, tab)));
+                const std::optional<composition::Rect> panel = shots.areaOf("stream-dock.panel");
+                REQUIRE(panel.has_value());
+                const std::optional<composition::Rect> bar = shots.areaOf("stream-dock.tabs");
+                REQUIRE(bar.has_value());
+                const auto screen = shots.introspection().viewport();
+                const bool fits = panel->y >= 0.0F && panel->x >= 0.0F && panel->x + panel->width <= screen.width
+                    && panel->y + panel->height <= bar->y && bar->x >= 0.0F && bar->x + bar->width <= screen.width
+                    && bar->y + bar->height <= screen.height;
+                failures += fits ? 0 : 1;
+                std::fprintf(stderr, "CHECKED scale %.2f size %d tab %zu: panel y %.0f h %.0f %s\n", scale, static_cast<int>(size),
+                    tab, panel->y, panel->height, fits ? "fits" : "SPILLS");
+                CHECK(shots.write(std::format("menu_fr_{}_{}_{}", static_cast<int>(scale * 100.0F), static_cast<int>(size), tab)));
+            }
+        }
+    CHECK(failures == 0);
+}
+
+TEST(arisa_french_fits_the_consoles_and_every_settings_page)
+{
+    Shots shots;
+    shots.speak("fr");
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    CHECK(shots.cutOff().empty());
+    CHECK(shots.write("fr_home"));
+    akira::consoles::ConsoleFacts lost = Shots::facts("Living room", true, true, false);
+    lost.presence = libchiaking::consoles::Presence::not_nearby;
+    lost.discovered = false;
+    const float card = shots.areaOf("Living room")->width;
+    shots.showConsoles({ lost });
+    REQUIRE(shots.settle());
+    CHECK(shots.write("fr_home_lost"));
+    CHECK(shots.cutOff().empty());
+    CHECK(shots.areaOf("Living room")->width <= card);
+    shots.model.showSettings(true);
+    REQUIRE(shots.settle());
+    for (std::size_t index = 0; index < 12; ++index)
+    {
+        REQUIRE(shots.settingsTab(index));
+        const std::vector<std::string> spilled = shots.spills("settings.panel");
+        for (const std::string& line : spilled)
+            std::fprintf(stderr, "SPILL page %zu: %s\n", index, line.c_str());
+        CHECK(spilled.empty());
+        CHECK(shots.write(std::format("fr_settings_{}", index)));
+    }
+}
+
+TEST(arisa_pad_is_back_on_play_after_a_game)
+{
+    using provider::Button;
+    const auto press = [](Shots& shots, Button button) { return shots.pad(provider::Buttons{ button }); };
+    for (const bool menu : { false, true })
+    {
+        Shots shots;
+        akira::consoles::ui::RecentShelf recent;
+        shots.playedLately(recent, "Living room");
+        shots.model.ready();
+        shots.showHouse();
+        REQUIRE(shots.start(shots.shell()));
+        REQUIRE(shots.focusedWithin("Living room.primary"));
+        shots.model.connecting("Living room");
+        REQUIRE(shots.settle());
+        shots.model.streaming();
+        REQUIRE(shots.settle());
+        if (menu)
+        {
+            shots.streamWithDock();
+            REQUIRE(shots.settle());
+            REQUIRE(press(shots, Button::dpad_down));
+            REQUIRE(press(shots, Button::dpad_right));
+            shots.closeDock();
+        }
+        shots.model.home();
+        REQUIRE(shots.settle());
+        CHECK(shots.focusedWithin("Living room.primary"));
+    }
+}
+
+TEST(arisa_pad_is_back_where_it_was_after_a_card)
+{
+    using provider::Button;
+    Shots shots;
+    akira::consoles::ui::RecentShelf recent;
+    shots.playedLately(recent, "Living room");
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
+    REQUIRE(shots.focusedWithin("Living room.edit"));
+    shots.model.askExit();
+    REQUIRE(shots.settle());
+    CHECK(shots.shows("exit.cancel"));
+    shots.model.dismissExit();
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("Living room.edit"));
+    shots.model.ended(ShellModel::Ending{ .title = "Cut", .message = "Again?", .reconnect = true });
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("ending.yes"));
+    shots.model.dismissEnding();
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("Living room.edit"));
+}
+
+TEST(arisa_pad_is_back_on_play_after_a_failed_or_cut_connection)
+{
+    for (const auto& [again, played] : { std::pair(false, false), std::pair(true, false), std::pair(true, true) })
+    {
+        Shots shots;
+        akira::consoles::ui::RecentShelf recent;
+        shots.playedLately(recent, "Living room");
+        shots.model.ready();
+        shots.showHouse();
+        REQUIRE(shots.start(shots.shell()));
+        shots.model.connecting("Living room");
+        REQUIRE(shots.settle());
+        REQUIRE(shots.focusedWithin("connecting.cancel"));
+        if (played)
+        {
+            shots.model.streaming();
+            REQUIRE(shots.settle());
+        }
+        shots.model.ended(ShellModel::Ending{ .title = "Refused", .message = "No", .reconnect = again });
+        REQUIRE(shots.settle());
+        CHECK(shots.focusedWithin(again ? "ending.yes" : "ending.ok"));
+        shots.model.dismissEnding();
+        REQUIRE(shots.settle());
+        CHECK(shots.focusedWithin("Living room.primary"));
+    }
+}
+
 TEST(arisa_shot_menu_hold_hint)
 {
     Shots shots;
@@ -1998,7 +2165,7 @@ TEST(arisa_pad_changes_a_dock_choice_only_after_a)
     using provider::Button;
     Shots shots;
     REQUIRE(shots.start(shots.streamDock()));
-    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 0)));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
     const auto fps = [&] {
         return shots.pictureOptions().profile(akira::play::StreamProfile::Local).fps();
     };
@@ -2067,7 +2234,7 @@ TEST(arisa_finger_changes_a_dock_choice_at_once)
 {
     Shots shots;
     REQUIRE(shots.start(shots.streamDock()));
-    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 0)));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
     const auto fps = [&] {
         return shots.pictureOptions().profile(akira::play::StreamProfile::Local).fps();
     };

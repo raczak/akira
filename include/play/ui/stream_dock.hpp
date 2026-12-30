@@ -64,6 +64,21 @@ public:
         ::arisa::provider::Button::l, ::arisa::provider::Button::r };
     static constexpr ::arisa::runtime::PassedInput passedInput{ .left_stick = true, .right_stick = true, .touch = true };
 
+    /// What is left for the panel once the bar and the hints have their place.
+    struct Room {
+        float width = 0.0F;
+        float height = 0.0F;
+
+        friend bool operator==(const Room&, const Room&) = default;
+    };
+
+    static constexpr float chrome = 156.0F;
+    static constexpr float margin = 16.0F;
+    static constexpr float ringMargin = 7.0F;
+    static constexpr float hintsFrom = 420.0F;
+    static constexpr float hintsHeight = 38.0F;
+    static const ::arisa::composition::StateKey<Room> measured;
+
     struct Session {
         std::string console;
         std::vector<StreamControls::Control> controls;
@@ -108,7 +123,7 @@ private:
     static auto panelFor(StreamControls::Control control) -> Panel;
     auto controlsPanel(const settings::ui::ControlOptions::Values& values,
         ::arisa::composition::StateHandle<bool> board) const -> ::arisa::composition::Element;
-    auto mappingPanel(::arisa::composition::StateHandle<bool> board) const -> ::arisa::composition::Element;
+    auto mappingPanel(::arisa::composition::StateHandle<bool> board, Room room) const -> ::arisa::composition::Element;
     auto swipe(settings::ui::ControlOptions::Swipe direction, const char* key, bool enabled) const
         -> ::arisa::composition::Element;
     auto counter(const DiagnosticsReport::Counter& shown) const -> ::arisa::composition::Element;
@@ -116,9 +131,9 @@ private:
         ::arisa::composition::StateHandle<DiagnosticsAppearance> look, ::arisa::composition::StateHandle<int> chosenTopic,
         const settings::ui::ControlOptions::Values& pad, ::arisa::composition::StateHandle<bool> board,
         const std::optional<settings::ui::PictureOptions::Values>& values,
-        const std::optional<settings::ui::SoundOptions::Values>& heard, ::arisa::composition::FocusBinding<bool> resting) const
+        const std::optional<settings::ui::SoundOptions::Values>& heard, ::arisa::composition::FocusBinding<bool> resting, Room room) const
         -> ::arisa::composition::Element;
-    auto powerPanel(const DiagnosticsReport& report, ::arisa::composition::FocusBinding<bool> resting) const
+    auto powerPanel(const DiagnosticsReport& report, ::arisa::composition::FocusBinding<bool> resting, float width) const
         -> ::arisa::composition::Element;
     auto sessionHeader(const DiagnosticsReport& report) const -> ::arisa::composition::Element;
     auto sessionChoice(const char* key, const char* image, std::string id, float width, std::function<void()> chosen) const
@@ -130,7 +145,7 @@ private:
     static auto channelKey(play::ColourAdjustments::Channel channel) -> const char*;
     static auto describe(play::ColourAdjustments::Channel channel, double value) -> std::string;
     auto statsPanel(const DiagnosticsReport& report, ::arisa::composition::StateHandle<DiagnosticsAppearance> look,
-        ::arisa::composition::StateHandle<int> chosenTopic) const -> ::arisa::composition::Element;
+        ::arisa::composition::StateHandle<int> chosenTopic, float height) const -> ::arisa::composition::Element;
     template <typename Value, std::size_t Count>
     auto choice(const std::array<Value, Count>& options, auto&& title, ::arisa::composition::StateHandle<DiagnosticsAppearance> look,
         Value DiagnosticsAppearance::* field, const char* key) const -> ::arisa::composition::Element;

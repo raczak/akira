@@ -93,16 +93,19 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
         return appletNotice();
     const bool connecting = view.phase == ShellModel::Phase::Connecting;
     const bool settings = view.settings && view.phase == ShellModel::Phase::Home;
-    composition::Element shell = dnsCard(exitCard(ending(announced(home(view, railEdge(context), settings), view.phase == ShellModel::Phase::Streaming),
-                                                      view, context.namespace_id(endingFocus)),
+    composition::Element shell = dnsCard(exitCard(announced(home(view, railEdge(context), settings), view.phase == ShellModel::Phase::Streaming),
                                              view),
         view, context.namespace_id(dnsFocus));
     composition::Element panel = components::Group();
     if (settings)
         panel = settingsPanel(railEdge(context));
-    composition::Element loading = components::Group();
+    // One place for the connection and for how it ended: a card that replaces another
+    // at the same moment would make the focus forget where the player was.
+    composition::Element attempt = components::Group();
     if (connecting)
-        loading = play::ui::ConnectingScreen(view.progress, *parts->stream, *strings, loadingArt(context, view.progress.console));
+        attempt = play::ui::ConnectingScreen(view.progress, *parts->stream, *strings, loadingArt(context, view.progress.console));
+    else if (view.ending)
+        attempt = endingCard(*view.ending, context.namespace_id(endingFocus));
     accounts::ui::AccountModel* profiles = parts->settings.accounts;
     const bool onboarding = profiles && view.phase == ShellModel::Phase::Home
         && context.read(profiles->view()).flow != accounts::ui::AccountModel::Flow::None;
@@ -111,7 +114,7 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
         flow = accounts::ui::AccountFlow(*profiles, *strings);
     composition::Element shown = linking(std::move(shell)
                                              .overlay(settings, composition::OverlayLayer::sheet, std::move(panel))
-                                             .overlay(connecting, composition::OverlayLayer::sheet, std::move(loading))
+                                             .overlay(connecting || view.ending, composition::OverlayLayer::sheet, std::move(attempt))
                                              .overlay(onboarding, composition::OverlayLayer::sheet, std::move(flow)),
         context)
                                      .control_size(components::ControlSize::large);
@@ -293,23 +296,14 @@ auto ShellScreen::settingsPanel(RailEdge edge) const -> composition::Element
 
 auto ShellScreen::announced(composition::Element content, bool streaming) const -> composition::Element
 {
-    if (streaming)
-        return content;
-    return NoticeToast::attach(std::move(content), *notices, false);
-}
-
-auto ShellScreen::ending(composition::Element content, const ShellModel::View& view, composition::Namespace::ID focus) const
-    -> composition::Element
-{
-    if (!view.ending)
-        return content;
-    return std::move(content).overlay(true, composition::OverlayLayer::dialog, endingCard(*view.ending, focus));
+    return NoticeToast::attach(std::move(content), *notices, streaming ? NoticeToast::Place::Covered : NoticeToast::Place::Shell);
 }
 
 auto ShellScreen::exitCard(composition::Element content, const ShellModel::View& view) const -> composition::Element
 {
+    // Kept in place without a card: a home screen built anew loses where the player was.
     if (!view.exiting)
-        return content;
+        return std::move(content).overlay(false, composition::OverlayLayer::dialog, components::Group());
     ShellModel* held = model;
     std::vector<Confirmation::Choice> choices;
     choices.push_back(Confirmation::Choice{ .label = strings->text("akira/common/cancel"),
@@ -354,7 +348,7 @@ auto ShellScreen::dnsCard(composition::Element content, const ShellModel::View& 
     -> composition::Element
 {
     if (!view.dns)
-        return content;
+        return std::move(content).overlay(false, composition::OverlayLayer::dialog, components::Group());
     ShellModel* held = model;
     const bool waiting = view.dns->wait > 0;
     std::vector<Confirmation::Choice> choices;

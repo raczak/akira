@@ -27,7 +27,7 @@ auto StageScreen::body(composition::Context& context) const -> composition::Elem
         components::Group().frame({ .max_width = composition::infinity, .max_height = composition::infinity }))
                                      .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
                                      .allows_hit_testing(false);
-    return NoticeToast::attach(std::move(stage), *notices, true);
+    return NoticeToast::attach(std::move(stage), *notices, NoticeToast::Place::Game);
 }
 
 }
