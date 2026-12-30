@@ -197,7 +197,7 @@ void App::buildScreens()
     BootTrace::stage("arisa couch");
     buildCouch();
     BootTrace::stage("arisa stream driver");
-    driver = std::make_shared<StreamDriver>(services, *stage, *window, model, notices, *controls, *picture, *sound, *mapping, *tunnelControl,
+    driver = std::make_shared<StreamDriver>(services, *stage, *window, model, notices, *controls, *picture, *sound, *mapping, *tunnelControl, *help,
         StreamDriver::Couch{ .table = couchBridge ? &*couchBridge : nullptr, .model = couch ? &*couch : nullptr },
         [this] {
             if (consoleOperations)

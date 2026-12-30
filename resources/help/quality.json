@@ -1,20 +1,67 @@
 {
-  "settings/localResolution":    { "title": "Local resolution", "body": "Resolution requested on the local network. FSR choices request a lower source resolution and upscale it for display.", "image": "" },
-  "settings/localFps":           { "title": "Local frame rate", "body": "Maximum frame rate requested for local-network play. The console may send fewer frames.", "image": "" },
-  "settings/localBitrate":       { "title": "Local bitrate", "body": "Video bitrate requested on the local network, in 500-kbps steps. The console may deliver less.", "image": "" },
-  "settings/remoteResolution":   { "title": "Remote resolution", "body": "Resolution requested for direct internet Remote Play. FSR choices request a lower source resolution and upscale it for display.", "image": "" },
-  "settings/remoteFps":          { "title": "Remote frame rate", "body": "Maximum frame rate requested for direct internet Remote Play. The console may send fewer frames.", "image": "" },
-  "settings/remoteBitrate":      { "title": "Remote bitrate", "body": "Video bitrate requested for direct internet Remote Play, in 500-kbps steps. The console may deliver less.", "image": "" },
-  "settings/vpnResolution":      { "title": "VPN resolution", "body": "Resolution requested through Akira's WireGuard tunnel. FSR choices request a lower source resolution and upscale it for display.", "image": "" },
-  "settings/vpnFps":             { "title": "VPN frame rate", "body": "Maximum frame rate requested through Akira's WireGuard tunnel. The console may send fewer frames.", "image": "" },
-  "settings/vpnBitrate":         { "title": "VPN bitrate", "body": "Video bitrate requested through Akira's WireGuard tunnel, in 500-kbps steps. The console may deliver less.", "image": "" },
-  "settings/enableDithering":    { "title": "Dithering", "body": "Add subtle noise to reduce visible color banding in gradients.", "image": "" },
-  "settings/ditheringStrength":  { "title": "Dither strength", "body": "Set the amount of dithering noise from level 1 to 10.", "image": "" },
-  "settings/rcasEnabled":        { "title": "RCAS sharpening", "body": "Apply contrast-adaptive sharpening to the decoded image.", "image": "" },
-  "settings/rcasSharpness":      { "title": "RCAS strength", "body": "Set sharpening in 5-percentage-point steps. High values can emphasize compression artifacts.", "image": "" },
-  "settings/zeroCopy":           { "title": "Zero-copy video", "body": "The hardware decoder writes each frame straight into memory the GPU draws from, instead of copying every frame. Off by default: on some consoles this has caused a black screen during streams, and the cause is not known yet.", "image": "" },
-  "settings/rendererChoice":     { "title": "Renderer", "body": "Choose the graphics API for the app and the stream. The change applies after akira restarts. If drako3d cannot start, akira falls back to Vulkan.", "image": "" },
-  "settings/streamProfile": { "title": "Stream settings for", "body": "Choose which connection these picture settings apply to: your home network, or Remote Play over the internet.", "image": "" },
-  "settings/screenFor": { "title": "Screen", "body": "Each screen has its own picture. The console's own 720p display does not show more than 720p, so asking for less keeps the picture steady there; a TV shows the difference. akira picks the right one when a game starts.", "image": "" },
-  "settings/upscaleTarget": { "title": "Upscale to", "body": "The size FSR upscales to. akira asks the console for a lower resolution and fills the rest. On Switch 2, 1440p and 2160p are available for a 4K TV.", "image": "" }
+  "settings/pictureResolution": {
+    "title": "Resolution",
+    "body": "Size of the picture the console sends. Larger is finer, and needs more network. Nothing to gain beyond the size of the screen in use.",
+    "image": ""
+  },
+  "settings/pictureFps": {
+    "title": "Frame rate",
+    "body": "60: smoother movement and quicker controls. 30: each picture gets more data, so it stays cleaner when the network is limited.",
+    "image": ""
+  },
+  "settings/pictureBitrate": {
+    "title": "Bitrate",
+    "body": "Data the console may send each second. Too low, the picture blurs when things move. Too high for your network, the game stutters. More does not make the picture larger, only cleaner.",
+    "image": ""
+  },
+  "settings/pictureAdvised": {
+    "title": "Recommended settings",
+    "body": "Puts back the resolution, the frame rate and the bitrate that suit this screen and this connection. The other screens and connections keep theirs.",
+    "image": ""
+  },
+  "settings/enableDithering": {
+    "title": "Smooth gradients",
+    "body": "Skies and dark areas can show bands of colour. A very fine grain hides them. Nothing else changes, and it costs no network.",
+    "image": ""
+  },
+  "settings/ditheringStrength": {
+    "title": "Grain strength",
+    "body": "Higher hides the bands better, until the grain itself shows. 3 suits most games.",
+    "image": ""
+  },
+  "settings/rcasEnabled": {
+    "title": "Sharpening (RCAS)",
+    "body": "Makes edges crisper once the picture has arrived. Useful when it looks soft, above all after upscaling. Costs no network.",
+    "image": ""
+  },
+  "settings/rcasSharpness": {
+    "title": "Sharpening strength",
+    "body": "Start around 50% and go up slowly. Too high, edges shimmer and compression flaws stand out.",
+    "image": ""
+  },
+  "settings/zeroCopy": {
+    "title": "Zero-copy video",
+    "body": "The hardware decoder writes each frame straight into memory the GPU draws from, instead of copying every frame. Off by default: on some consoles this has caused a black screen during streams, and the cause is not known yet.",
+    "image": ""
+  },
+  "settings/rendererChoice": {
+    "title": "Renderer",
+    "body": "Choose the graphics API for the app and the stream. The change applies after akira restarts. If drako3d cannot start, akira falls back to Vulkan.",
+    "image": ""
+  },
+  "settings/streamProfile": {
+    "title": "Connection",
+    "body": "Each way to the console has its own settings: home network, internet, or VPN. The right one is used when a game starts.",
+    "image": ""
+  },
+  "settings/screenFor": {
+    "title": "Screen",
+    "body": "Each screen has its own picture: the console's own display, and the TV. The right one is chosen when a game starts.",
+    "image": ""
+  },
+  "settings/upscaleTarget": {
+    "title": "Upscale to",
+    "body": "The console sends a smaller picture, and it is rebuilt here with cleaner edges (FSR). Useful when the network is limited. Beyond the size of the screen, it brings almost nothing.",
+    "image": ""
+  }
 }

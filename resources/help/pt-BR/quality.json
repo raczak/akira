@@ -1,67 +1,42 @@
 {
-  "settings/localResolution": {
-    "title": "Resolução local",
-    "body": "Resolução pedida na rede local. As opções FSR pedem uma resolução de origem menor e ampliam para exibir.",
+  "settings/pictureResolution": {
+    "title": "Resolução",
+    "body": "Tamanho da imagem enviada pelo console. Quanto maior, mais fina, e mais rede ela exige. Nada a ganhar além do tamanho da tela em uso.",
     "image": ""
   },
-  "settings/localFps": {
-    "title": "Taxa de quadros local",
-    "body": "Taxa de quadros máxima pedida no jogo pela rede local. O console pode enviar menos quadros.",
+  "settings/pictureFps": {
+    "title": "Taxa de quadros",
+    "body": "60: movimentos mais fluidos e comandos mais ágeis. 30: cada imagem recebe mais dados e fica mais limpa quando a rede é limitada.",
     "image": ""
   },
-  "settings/localBitrate": {
-    "title": "Taxa de bits local",
-    "body": "Taxa de bits de vídeo pedida na rede local, em passos de 500 kbps. O console pode entregar menos.",
+  "settings/pictureBitrate": {
+    "title": "Taxa de bits",
+    "body": "Dados que o console pode enviar por segundo. Baixa demais, a imagem borra em movimento. Alta demais para a sua rede, o jogo trava. Mais dados não aumentam a imagem, só a deixam mais limpa.",
     "image": ""
   },
-  "settings/remoteResolution": {
-    "title": "Resolução remota",
-    "body": "Resolução pedida no Jogo Remoto direto pela internet. As opções FSR pedem uma resolução de origem menor e ampliam para exibir.",
-    "image": ""
-  },
-  "settings/remoteFps": {
-    "title": "Taxa de quadros remota",
-    "body": "Taxa de quadros máxima pedida no Jogo Remoto direto pela internet. O console pode enviar menos quadros.",
-    "image": ""
-  },
-  "settings/remoteBitrate": {
-    "title": "Taxa de bits remota",
-    "body": "Taxa de bits de vídeo pedida no Jogo Remoto direto pela internet, em passos de 500 kbps. O console pode entregar menos.",
-    "image": ""
-  },
-  "settings/vpnResolution": {
-    "title": "Resolução na VPN",
-    "body": "Resolução pedida pelo túnel WireGuard do Akira. As opções FSR pedem uma resolução de origem menor e ampliam para exibir.",
-    "image": ""
-  },
-  "settings/vpnFps": {
-    "title": "Taxa de quadros na VPN",
-    "body": "Taxa de quadros máxima pedida pelo túnel WireGuard do Akira. O console pode enviar menos quadros.",
-    "image": ""
-  },
-  "settings/vpnBitrate": {
-    "title": "Taxa de bits na VPN",
-    "body": "Taxa de bits de vídeo pedida pelo túnel WireGuard do Akira, em passos de 500 kbps. O console pode entregar menos.",
+  "settings/pictureAdvised": {
+    "title": "Ajustes recomendados",
+    "body": "Restaura a resolução, a taxa de quadros e a taxa de bits adequadas a esta tela e a esta conexão. As outras telas e conexões não mudam.",
     "image": ""
   },
   "settings/enableDithering": {
-    "title": "Dithering",
-    "body": "Adiciona um ruído sutil para reduzir as faixas de cor visíveis em gradientes.",
+    "title": "Suavizar degradês",
+    "body": "Céus e áreas escuras podem mostrar faixas de cor. Um grão muito fino as esconde. Nada mais muda, e a rede não é usada.",
     "image": ""
   },
   "settings/ditheringStrength": {
-    "title": "Intensidade do dithering",
-    "body": "Define a quantidade de ruído do dithering, do nível 1 ao 10.",
+    "title": "Intensidade do grão",
+    "body": "Mais alta, esconde melhor as faixas, até o próprio grão aparecer. 3 serve para a maioria dos jogos.",
     "image": ""
   },
   "settings/rcasEnabled": {
-    "title": "Nitidez RCAS",
-    "body": "Aplica nitidez adaptativa ao contraste na imagem decodificada.",
+    "title": "Nitidez (RCAS)",
+    "body": "Realça os contornos depois que a imagem chega. Útil quando ela parece suave, sobretudo após a ampliação. Não usa a rede.",
     "image": ""
   },
   "settings/rcasSharpness": {
-    "title": "Intensidade do RCAS",
-    "body": "Ajusta a nitidez em passos de 5 pontos percentuais. Valores altos podem realçar artefatos de compressão.",
+    "title": "Intensidade da nitidez",
+    "body": "Comece perto de 50% e suba devagar. Alta demais, os contornos cintilam e os defeitos de compressão aparecem.",
     "image": ""
   },
   "settings/zeroCopy": {
@@ -75,18 +50,18 @@
     "image": ""
   },
   "settings/streamProfile": {
-    "title": "Configurações de streaming para",
-    "body": "Escolha a qual conexão estas configurações de imagem se aplicam: sua rede doméstica ou o Jogo Remoto pela internet.",
+    "title": "Conexão",
+    "body": "Cada caminho até o console tem seus ajustes: rede de casa, internet ou VPN. O certo é usado ao iniciar o jogo.",
     "image": ""
   },
   "settings/screenFor": {
     "title": "Tela",
-    "body": "Cada tela tem sua própria imagem. A tela do console não mostra mais que 720p, então pedir menos mantém a imagem estável; em uma TV a diferença aparece. O akira escolhe a certa ao iniciar o jogo.",
+    "body": "Cada tela tem sua própria imagem: a do console e a da TV. A certa é escolhida ao iniciar o jogo.",
     "image": ""
   },
   "settings/upscaleTarget": {
     "title": "Ampliar para",
-    "body": "O tamanho para o qual o FSR amplia. O akira pede ao console uma resolução menor e completa o resto. No Switch 2, 1440p e 2160p ficam disponíveis para TV 4K.",
+    "body": "O console envia uma imagem menor, reconstruída aqui com contornos nítidos (FSR). Útil quando a rede é limitada. Além do tamanho da tela, quase não faz efeito.",
     "image": ""
   }
 }

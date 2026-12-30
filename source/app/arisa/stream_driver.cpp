@@ -58,7 +58,7 @@ namespace runtime = ::arisa::runtime;
 
 StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier,
     settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture, settings::ui::SoundOptions& sound,
-    play::ui::Mapping& mapping, network::ui::TunnelControl& tunnel, Couch couch,
+    play::ui::Mapping& mapping, network::ui::TunnelControl& tunnel, const settings::HelpCatalog& help, Couch couch,
     std::function<void()> ended)
     : services(services)
     , stage(stage)
@@ -69,6 +69,7 @@ StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& windo
     , sound(sound)
     , mapping(mapping)
     , tunnel(tunnel)
+    , help(help)
     , couch(couch)
     , notifier(notifier)
     , ended(std::move(ended))
@@ -880,6 +881,7 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
                 .profile = play::shownOn(services.streamState.profile(), screen),
                 .lighter = lighter,
                 .lighterFirst = offerUntil.has_value(),
+                .help = &help,
             },
             *this, controlOptions, &picture, &sound, mapping, couch.model, services.strings),
         runtime::OverlayBehaviour{

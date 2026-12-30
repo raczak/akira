@@ -38,6 +38,7 @@ public:
     void chooseUpscale(play::StreamProfile profile, int target);
     void chooseFps(play::StreamProfile profile, play::VideoFps fps);
     void chooseBitrate(play::StreamProfile profile, int bitrate);
+    void useAdvised(play::StreamProfile chosen);
     void setRcas(bool enabled);
     void setRcasStrength(int percent);
     void setColour(play::ColourAdjustments colour);

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <string_view>
+#include <tuple>
 
 #include <libchiaking/play_types.hpp>
 
@@ -98,6 +99,9 @@ public:
     auto diagnostics() const -> DiagnosticsAppearance { return appearance; }
     void setDiagnostics(DiagnosticsAppearance chosen) { appearance = chosen; }
 
+    /// What a new installation starts with, for each way to the console and each screen.
+    static auto advised(StreamProfile profile) -> StreamPicture { return advisedPictures[static_cast<std::size_t>(profile)]; }
+
     bool zeroCopyVideo() const { return zeroCopy; }
     void setZeroCopyVideo(bool enabled) { zeroCopy = enabled; }
     bool softwareHevc() const { return softwareHevcDecode; }
@@ -144,14 +148,16 @@ private:
     bool fsr4k;
 
     /// In the order of StreamProfile.
-    std::array<Video, 6> videos{{
-        {VideoResolution::P720, VideoFps::Fps60, 10000},
-        {VideoResolution::P720, VideoFps::Fps60, 10000},
-        {VideoResolution::P720, VideoFps::Fps30, 5000},
-        {VideoResolution::P1080, VideoFps::Fps60, 15000},
-        {VideoResolution::P1080, VideoFps::Fps60, 15000},
-        {VideoResolution::P1080, VideoFps::Fps30, 8000},
+    static constexpr std::array<StreamPicture, 6> advisedPictures{{
+        {.resolution = VideoResolution::P720, .fps = VideoFps::Fps60, .bitrate = 10000},
+        {.resolution = VideoResolution::P720, .fps = VideoFps::Fps60, .bitrate = 10000},
+        {.resolution = VideoResolution::P720, .fps = VideoFps::Fps30, .bitrate = 5000},
+        {.resolution = VideoResolution::P1080, .fps = VideoFps::Fps60, .bitrate = 15000},
+        {.resolution = VideoResolution::P1080, .fps = VideoFps::Fps60, .bitrate = 15000},
+        {.resolution = VideoResolution::P1080, .fps = VideoFps::Fps30, .bitrate = 8000},
     }};
+    std::array<Video, 6> videos = std::apply(
+        [](const auto&... each) { return std::array{Video{each.resolution, each.fps, each.bitrate}...}; }, advisedPictures);
     bool bitrateUnlocked = false;
     bool rcas = false;
     float sharpness = 0.2f;

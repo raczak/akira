@@ -1,6 +1,9 @@
 #include "settings/ui/picture_section.hpp"
 #include "settings/ui/pad_slider.hpp"
 
+#include <arisa/components/button.hpp>
+#include <arisa/components/button_style.hpp>
+#include <arisa/components/image.hpp>
 #include <arisa/components/group.hpp>
 #include <arisa/components/hstack.hpp>
 #include <arisa/components/labeled_content.hpp>
@@ -27,6 +30,7 @@
 #include <vector>
 
 #include "play/stream_settings.hpp"
+#include "settings/ui/picture_words.hpp"
 #include "util/text_format.hpp"
 
 namespace akira::settings::ui {
@@ -55,16 +59,6 @@ PictureSection::PictureSection(PictureOptions& options, SettingsModel& model, co
 {
 }
 
-auto PictureSection::helpId(play::StreamProfile profile, std::string_view row) -> std::string
-{
-    std::string prefix = "settings/local";
-    if (play::routeOf(profile) == play::StreamProfile::Remote)
-        prefix = "settings/remote";
-    else if (play::routeOf(profile) == play::StreamProfile::Vpn)
-        prefix = "settings/vpn";
-    return prefix + std::string(row);
-}
-
 auto PictureSection::upscaleLabel(int target) const -> std::string
 {
     if (target <= 0)
@@ -85,26 +79,45 @@ auto PictureSection::body(composition::Context& context) const -> composition::E
     const SettingRows rows(*model, *help, *strings);
     std::vector<composition::Element> sections;
     sections.push_back(structure::Section(screenPicker(picked), routePicker(chosen, legacy)));
-    sections.push_back(stream(profile));
-    sections.push_back(upscaling(profile, values));
-    sections.push_back(adjustments(rows));
+    sections.push_back(size(profile));
+    sections.push_back(flow(profile));
+    sections.push_back(finish(values, rows));
     if (std::vector<composition::Element> choices = renderer(rows); !choices.empty())
         sections.push_back(rows.section(rows.text("akira/settings/renderer"), std::move(choices)));
     return structure::Form(std::move(sections));
 }
 
-auto PictureSection::adjustments(const SettingRows& rows) const -> composition::Element
+auto PictureSection::finish(const PictureOptions::Values& values, const SettingRows& rows) const -> composition::Element
 {
     play::StreamSettings& stream = model->parts().stream;
+    PictureOptions* edit = options;
     std::vector<composition::Element> shown;
+    shown.push_back(controls::Toggle(strings->text("akira/settings/rcas"),
+        composition::Binding<bool>([edit] { return edit->view().get().rcas; },
+            [edit](bool value) { edit->setRcas(value); }))
+                       .help(help->title("settings/rcasEnabled"), help->body("settings/rcasEnabled"))
+                       .id(composition::ElementKey{ "picture.rcas" }));
+    if (values.rcas)
+        shown.push_back(components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                              .spacing = theme::space::xs },
+            components::HStack(components::Text(strings->text("akira/settings/rcas_strength")), components::Spacer(),
+                components::Text(strings->format("akira/settings/percent_format", values.rcasStrength))
+                    .foreground_style(theme::ColourRole::secondary_label)),
+            PadSlider(composition::Binding<double>([edit] { return static_cast<double>(edit->view().get().rcasStrength); },
+                                 [edit](double value) { edit->setRcasStrength(static_cast<int>(std::lround(value))); }),
+                controls::ClosedRange<double>{ .lower_bound = 0.0, .upper_bound = 100.0 }, 5.0,
+                strings->text("akira/settings/rcas_strength"), *strings))
+                           .help(help->title("settings/rcasSharpness"), help->body("settings/rcasSharpness"))
+                           .id(composition::ElementKey{ "picture.rcas-strength" }));
     shown.push_back(rows.toggle(rows.text("akira/settings/enable_dithering"), "settings/enableDithering",
         [&stream] { return stream.ditheringEnabled(); }, [&stream](bool value) { stream.setDitheringEnabled(value); }));
-    shown.push_back(rows.slider(rows.text("akira/settings/dithering_strength"), "settings/ditheringStrength",
+    if (stream.ditheringEnabled())
+        shown.push_back(rows.slider(rows.text("akira/settings/dithering_strength"), "settings/ditheringStrength",
         controls::ClosedRange<double>{ .lower_bound = 1.0, .upper_bound = 10.0 }, 1.0,
         [&stream] { return static_cast<double>(stream.ditheringStrength()); },
         [&stream](double value) { stream.setDitheringStrength(static_cast<float>(std::floor(value))); },
         akira::text::format("{}", static_cast<int>(stream.ditheringStrength()))));
-    return rows.section(rows.text("akira/settings/picture_adjustments"), std::move(shown));
+    return rows.section(rows.text("akira/settings/picture_finish"), std::move(shown));
 }
 
 auto PictureSection::renderer(const SettingRows& rows) const -> std::vector<composition::Element>
@@ -173,11 +186,12 @@ auto PictureSection::routePicker(composition::StateHandle<play::StreamProfile> c
         .id(composition::ElementKey{ "picture.route" });
 }
 
-auto PictureSection::stream(const play::PictureProfile& profile) const -> composition::Element
+auto PictureSection::size(const play::PictureProfile& profile) const -> composition::Element
 {
     const play::StreamProfile which = profile.profile();
     PictureOptions* edit = options;
     std::vector<composition::Element> rows;
+    const PictureWords words(profile, *strings);
     if (!profile.upscaling())
     {
         std::vector<std::pair<play::VideoResolution, std::string>> choices;
@@ -193,9 +207,43 @@ auto PictureSection::stream(const play::PictureProfile& profile) const -> compos
                     items.push_back(components::Text(label).tag(resolution));
                 return composition::Element(components::Group(std::move(items)));
             })
-                           .help(help->title(helpId(which, "Resolution")), help->body(helpId(which, "Resolution")))
+                           .help(help->title("settings/pictureResolution"), help->body("settings/pictureResolution"))
                            .id(composition::ElementKey{ "picture.resolution" }));
     }
+    else
+        rows.push_back(components::LabeledContent(strings->text("akira/settings/streams_at"),
+            play::toString(profile.resolution()))
+                           .id(composition::ElementKey{ "picture.source" }));
+    std::vector<std::pair<int, std::string>> targets{ { 0, upscaleLabel(0) } };
+    for (const int target : profile.upscaleTargets())
+        targets.emplace_back(target, upscaleLabel(target));
+    rows.push_back(controls::Picker(strings->text("akira/settings/upscale_to"),
+        composition::Binding<int>([edit, which] { return edit->profile(which).upscaleTarget(); },
+            [edit, which](int value) { edit->chooseUpscale(which, value); }),
+        [targets] {
+            std::vector<composition::Element> items;
+            for (const auto& [target, label] : targets)
+                items.push_back(components::Text(label).tag(target));
+            return composition::Element(components::Group(std::move(items)));
+        })
+                       // Opens over the outcome, and so repeats it.
+                       .help(help->title("settings/upscaleTarget"), words.outcome() + "\n" + help->body("settings/upscaleTarget"))
+                       .id(composition::ElementKey{ "picture.upscale" }));
+    return structure::Section(
+        structure::Section::Labels{ .header = components::VStack(
+                                        components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
+                                            .spacing = theme::space::xs },
+                                        components::Text(strings->text("akira/settings/picture_size")),
+                                        words.outcomeNote().id(composition::ElementKey{ "picture.outcome" })) },
+        std::move(rows));
+}
+
+auto PictureSection::flow(const play::PictureProfile& profile) const -> composition::Element
+{
+    const play::StreamProfile which = profile.profile();
+    const PictureWords words(profile, *strings);
+    PictureOptions* edit = options;
+    std::vector<composition::Element> rows;
     const std::string fps30 = strings->text("akira/settings/fps_30");
     const std::string fps60 = strings->text("akira/settings/fps_60");
     rows.push_back(controls::Picker(strings->text("akira/settings/frame_rate"),
@@ -205,12 +253,14 @@ auto PictureSection::stream(const play::PictureProfile& profile) const -> compos
             return composition::Element(components::Group(components::Text(fps30).tag(play::VideoFps::Fps30),
                 components::Text(fps60).tag(play::VideoFps::Fps60)));
         })
-                       .help(help->title(helpId(which, "Fps")), help->body(helpId(which, "Fps")))
+                       // As wide as the slider under it: the pad would step over a small one.
+                       .picker_style(controls::PickerStyle::segmented())
+                       .help(help->title("settings/pictureFps"), help->body("settings/pictureFps"))
                        .id(composition::ElementKey{ "picture.fps" }));
-    rows.push_back(components::VStack(
+    composition::Element slider = components::VStack(
         components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::space::xs },
         components::HStack(components::Text(strings->text("akira/settings/bitrate_short")), components::Spacer(),
-            components::Text(strings->format("akira/settings/kbps", profile.bitrate()))
+            components::Text(words.bitrate())
                 .foreground_style(theme::ColourRole::secondary_label)),
         PadSlider(composition::Binding<double>(
                              [edit, which] { return static_cast<double>(edit->profile(which).bitrate()); },
@@ -219,57 +269,19 @@ auto PictureSection::stream(const play::PictureProfile& profile) const -> compos
                 .upper_bound = static_cast<double>(profile.maxBitrate()) },
             static_cast<double>(play::PictureProfile::bitrateStep),
             strings->text("akira/settings/bitrate_short"), *strings))
-                       .help(help->title(helpId(which, "Bitrate")), help->body(helpId(which, "Bitrate")))
-                       .id(composition::ElementKey{ "picture.bitrate" }));
+                                      .id(composition::ElementKey{ "picture.bitrate" });
+    rows.push_back(components::VStack(
+        components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::space::xs },
+        std::move(slider), words.rateNote())
+                       .help(help->title("settings/pictureBitrate"), help->body("settings/pictureBitrate"))
+                       .id(composition::ElementKey{ "picture.rate" }));
+    rows.push_back(components::Button(strings->text("akira/settings/use_advised"),
+        components::Image::SystemName{ "restart_alt" }, [edit, which] { edit->useAdvised(which); })
+                       .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
+                       .help(help->title("settings/pictureAdvised"), help->body("settings/pictureAdvised"))
+                       .id(composition::ElementKey{ "picture.advised" }));
     return structure::Section(
-        structure::Section::Labels{ .header = components::Text(strings->text("akira/settings/stream_heading")) },
-        std::move(rows));
-}
-
-auto PictureSection::upscaling(const play::PictureProfile& profile, const PictureOptions::Values& values) const
-    -> composition::Element
-{
-    const play::StreamProfile which = profile.profile();
-    PictureOptions* edit = options;
-    std::vector<std::pair<int, std::string>> choices{ { 0, upscaleLabel(0) } };
-    for (const int target : profile.upscaleTargets())
-        choices.emplace_back(target, upscaleLabel(target));
-    std::vector<composition::Element> rows;
-    rows.push_back(controls::Picker(strings->text("akira/settings/upscale_to"),
-        composition::Binding<int>([edit, which] { return edit->profile(which).upscaleTarget(); },
-            [edit, which](int value) { edit->chooseUpscale(which, value); }),
-        [choices] {
-            std::vector<composition::Element> items;
-            for (const auto& [target, label] : choices)
-                items.push_back(components::Text(label).tag(target));
-            return composition::Element(components::Group(std::move(items)));
-        })
-                       .help(help->title("settings/upscaleTarget"), help->body("settings/upscaleTarget"))
-                       .id(composition::ElementKey{ "picture.upscale" }));
-    if (profile.upscaling())
-        rows.push_back(components::LabeledContent(strings->text("akira/settings/streams_at"),
-            play::toString(profile.resolution()))
-                           .id(composition::ElementKey{ "picture.source" }));
-    rows.push_back(controls::Toggle(strings->text("akira/settings/rcas"),
-        composition::Binding<bool>([edit] { return edit->view().get().rcas; },
-            [edit](bool value) { edit->setRcas(value); }))
-                       .help(help->title("settings/rcasEnabled"), help->body("settings/rcasEnabled"))
-                       .id(composition::ElementKey{ "picture.rcas" }));
-    if (values.rcas)
-        rows.push_back(components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
-                                              .spacing = theme::space::xs },
-            components::HStack(components::Text(strings->text("akira/settings/rcas_strength")), components::Spacer(),
-                components::Text(strings->format("akira/settings/percent_format", values.rcasStrength))
-                    .foreground_style(theme::ColourRole::secondary_label)),
-            PadSlider(composition::Binding<double>([edit] { return static_cast<double>(edit->view().get().rcasStrength); },
-                                 [edit](double value) { edit->setRcasStrength(static_cast<int>(std::lround(value))); }),
-                controls::ClosedRange<double>{ .lower_bound = 0.0, .upper_bound = 100.0 }, 5.0,
-                strings->text("akira/settings/rcas_strength"), *strings))
-                           .help(help->title("settings/rcasSharpness"), help->body("settings/rcasSharpness"))
-                           .id(composition::ElementKey{ "picture.rcas-strength" }));
-    return structure::Section(
-        structure::Section::Labels{ .header = components::Text(strings->text("akira/settings/upscaling")) },
-        std::move(rows));
+        structure::Section::Labels{ .header = components::Text(strings->text("akira/settings/picture_flow")) }, std::move(rows));
 }
 
 }

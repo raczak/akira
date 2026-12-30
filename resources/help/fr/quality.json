@@ -1,67 +1,42 @@
 {
-  "settings/localResolution": {
-    "title": "Définition locale",
-    "body": "Définition demandée sur le réseau de la maison. Les choix FSR demandent une image plus petite, puis l’agrandissent.",
+  "settings/pictureResolution": {
+    "title": "Définition",
+    "body": "Taille de l’image envoyée par la console. Plus elle est grande, plus elle est fine, et plus il faut de réseau. Rien à gagner au-delà de la taille de l’écran utilisé.",
     "image": ""
   },
-  "settings/localFps": {
-    "title": "Images par seconde en local",
-    "body": "Maximum demandé sur le réseau de la maison. La console peut en envoyer moins.",
+  "settings/pictureFps": {
+    "title": "Images par seconde",
+    "body": "60 : mouvements fluides et commandes plus vives. 30 : chaque image reçoit plus de données et reste plus propre quand le réseau est limité.",
     "image": ""
   },
-  "settings/localBitrate": {
-    "title": "Débit local",
-    "body": "Débit vidéo demandé sur le réseau de la maison, par pas de 500 kbps. La console peut fournir moins.",
+  "settings/pictureBitrate": {
+    "title": "Débit",
+    "body": "Données que la console peut envoyer chaque seconde. Trop bas, l’image se brouille en mouvement. Trop haut pour votre réseau, le jeu saccade. Plus de débit n’agrandit pas l’image, il la rend plus propre.",
     "image": ""
   },
-  "settings/remoteResolution": {
-    "title": "Définition par Internet",
-    "body": "Définition demandée pour jouer directement par Internet. Les choix FSR demandent une image plus petite, puis l’agrandissent.",
-    "image": ""
-  },
-  "settings/remoteFps": {
-    "title": "Images par seconde par Internet",
-    "body": "Maximum demandé pour jouer directement par Internet. La console peut en envoyer moins.",
-    "image": ""
-  },
-  "settings/remoteBitrate": {
-    "title": "Débit par Internet",
-    "body": "Débit vidéo demandé pour jouer directement par Internet, par pas de 500 kbps. La console peut fournir moins.",
-    "image": ""
-  },
-  "settings/vpnResolution": {
-    "title": "Définition par le VPN",
-    "body": "Définition demandée à travers le VPN d’Akira. Les choix FSR demandent une image plus petite, puis l’agrandissent.",
-    "image": ""
-  },
-  "settings/vpnFps": {
-    "title": "Images par seconde par le VPN",
-    "body": "Maximum demandé à travers le VPN d’Akira. La console peut en envoyer moins.",
-    "image": ""
-  },
-  "settings/vpnBitrate": {
-    "title": "Débit par le VPN",
-    "body": "Débit vidéo demandé à travers le VPN d’Akira, par pas de 500 kbps. La console peut fournir moins.",
+  "settings/pictureAdvised": {
+    "title": "Réglages conseillés",
+    "body": "Remet la définition, les images par seconde et le débit adaptés à cet écran et à cette connexion. Les autres écrans et connexions gardent les leurs.",
     "image": ""
   },
   "settings/enableDithering": {
-    "title": "Tramage",
-    "body": "Ajoute un bruit léger pour adoucir les bandes visibles dans les dégradés.",
+    "title": "Dégradés plus doux",
+    "body": "Un ciel ou une zone sombre peut montrer des bandes de couleur. Un grain très fin les cache. Rien d’autre ne change, et le réseau n’est pas touché.",
     "image": ""
   },
   "settings/ditheringStrength": {
-    "title": "Force du tramage",
-    "body": "Règle la quantité de bruit, de 1 à 10.",
+    "title": "Force du grain",
+    "body": "Plus haut, les bandes se cachent mieux, jusqu’à ce que le grain se voie. 3 convient à la plupart des jeux.",
     "image": ""
   },
   "settings/rcasEnabled": {
-    "title": "Netteté RCAS",
-    "body": "Rend l’image plus nette en respectant les contrastes.",
+    "title": "Netteté (RCAS)",
+    "body": "Accentue les contours une fois l’image reçue. Utile quand elle paraît molle, surtout après un agrandissement. Ne coûte rien au réseau.",
     "image": ""
   },
   "settings/rcasSharpness": {
     "title": "Force de la netteté",
-    "body": "Règle la netteté par pas de 5 %. Une valeur haute peut accentuer les défauts de compression.",
+    "body": "Commencez vers 50 % et montez doucement. Trop haut, les contours scintillent et les défauts de compression ressortent.",
     "image": ""
   },
   "settings/zeroCopy": {
@@ -75,18 +50,18 @@
     "image": ""
   },
   "settings/streamProfile": {
-    "title": "Réglages pour",
-    "body": "Choisit la connexion concernée par ces réglages d’image : le réseau de la maison ou la lecture à distance par Internet.",
+    "title": "Connexion",
+    "body": "Chaque chemin vers la console a ses réglages : réseau de la maison, Internet ou VPN. Le bon est utilisé au lancement de la partie.",
     "image": ""
   },
   "settings/screenFor": {
     "title": "Écran",
-    "body": "Chaque écran a sa propre image. L’écran de la console n’affiche pas plus que 720p : en demander moins garde une image stable. Sur un téléviseur, la différence se voit. akira choisit la bonne au lancement de la partie.",
+    "body": "Chaque écran a sa propre image : celui de la console, et la télé. La bonne est choisie au lancement de la partie.",
     "image": ""
   },
   "settings/upscaleTarget": {
-    "title": "Agrandir vers",
-    "body": "Taille visée par FSR. Akira demande une image plus petite à la console et complète le reste. Sur Switch 2, 1440p et 2160p existent pour une télé 4K.",
+    "title": "Agrandir à",
+    "body": "La console envoie une image plus petite, reconstruite ici avec des contours nets (FSR). Utile quand le réseau est limité. Au-delà de la taille de l’écran, presque aucun effet.",
     "image": ""
   }
 }

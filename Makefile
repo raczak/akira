@@ -75,6 +75,7 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/play/volume.cpp \
                       $(CURDIR)/source/play/controller_settings.cpp \
                       $(CURDIR)/source/play/picture_profile.cpp \
+                      $(CURDIR)/source/play/picture_advice.cpp \
                       $(CURDIR)/source/settings/settings_store.cpp \
                       $(CURDIR)/source/settings/help_catalog.cpp \
                       $(CURDIR)/source/settings/release_notes.cpp \
@@ -253,6 +254,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/settings/developer_settings.cpp \
                 $(CURDIR)/source/play/stream_settings.cpp \
                 $(CURDIR)/source/play/picture_profile.cpp \
+                $(CURDIR)/source/play/picture_advice.cpp \
                 $(CURDIR)/source/play/combo_capture.cpp \
                 $(CURDIR)/source/play/button_board.cpp \
                 $(CURDIR)/source/settings/config_listing.cpp \

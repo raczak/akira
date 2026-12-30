@@ -1,67 +1,42 @@
 {
-  "settings/localResolution": {
-    "title": "本地解像度",
-    "body": "本地網絡下請求的解像度。FSR 選項會請求較低的源解像度，再放大後顯示。",
+  "settings/pictureResolution": {
+    "title": "解像度",
+    "body": "主機傳送的畫面大小。越大越精細，也越佔用網絡。超過所用螢幕的尺寸並無好處。",
     "image": ""
   },
-  "settings/localFps": {
-    "title": "本地幀率",
-    "body": "本地網絡遊玩請求的最高幀率。主機實際傳送的幀數可能更低。",
+  "settings/pictureFps": {
+    "title": "幀率",
+    "body": "60：動作更流暢，操作更跟手。30：每一幀分到更多數據，網絡有限時畫面更乾淨。",
     "image": ""
   },
-  "settings/localBitrate": {
-    "title": "本地位元率",
-    "body": "本地網絡下請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
+  "settings/pictureBitrate": {
+    "title": "位元率",
+    "body": "主機每秒可傳送的數據量。過低，畫面移動時會模糊；超出網絡能力，遊戲會卡頓。提高位元率不會令畫面變大，只會更乾淨。",
     "image": ""
   },
-  "settings/remoteResolution": {
-    "title": "遠端解像度",
-    "body": "通過互聯網直接遙控遊玩時請求的解像度。FSR 選項會請求較低的源解像度，再放大後顯示。",
-    "image": ""
-  },
-  "settings/remoteFps": {
-    "title": "遠端幀率",
-    "body": "通過互聯網直接遙控遊玩時請求的最高幀率。主機實際傳送的幀數可能更低。",
-    "image": ""
-  },
-  "settings/remoteBitrate": {
-    "title": "遠端位元率",
-    "body": "通過互聯網直接遙控遊玩時請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
-    "image": ""
-  },
-  "settings/vpnResolution": {
-    "title": "VPN 解像度",
-    "body": "通過 Akira WireGuard 隧道請求的解像度。FSR 選項會請求較低的源解像度，再放大後顯示。",
-    "image": ""
-  },
-  "settings/vpnFps": {
-    "title": "VPN 幀率",
-    "body": "通過 Akira WireGuard 隧道請求的最高幀率。主機實際傳送的幀數可能更低。",
-    "image": ""
-  },
-  "settings/vpnBitrate": {
-    "title": "VPN 位元率",
-    "body": "通過 Akira WireGuard 隧道請求的影片位元率，以 500 kbps 為步進。主機實際提供的位元率可能更低。",
+  "settings/pictureAdvised": {
+    "title": "建議設定",
+    "body": "還原適合此螢幕和此連接的解像度、幀率和位元率。其他螢幕和連接保持不變。",
     "image": ""
   },
   "settings/enableDithering": {
-    "title": "抖動",
-    "body": "新增細微噪點，減少漸變中可見的色帶。",
+    "title": "平滑漸變",
+    "body": "天空和暗部可能出現色帶。極細的噪點可以將其掩蓋。其他不變，也不佔用網絡。",
     "image": ""
   },
   "settings/ditheringStrength": {
-    "title": "抖動強度",
-    "body": "設定 1 至 10 級的抖動噪點強度。",
+    "title": "噪點強度",
+    "body": "越高越能掩蓋色帶，直到噪點本身可見。3 適合大多數遊戲。",
     "image": ""
   },
   "settings/rcasEnabled": {
-    "title": "RCAS 銳化",
-    "body": "對解碼後的圖像套用對比度自適應銳化。",
+    "title": "銳化（RCAS）",
+    "body": "收到畫面後令邊緣更清晰。畫面偏軟時有用，尤其是放大之後。不佔用網絡。",
     "image": ""
   },
   "settings/rcasSharpness": {
-    "title": "RCAS 強度",
-    "body": "以 5 個百分點為步進設定銳化強度。高強度可能會突顯壓縮瑕疵。",
+    "title": "銳化強度",
+    "body": "從 50% 左右開始，慢慢提高。過高時邊緣會閃爍，壓縮瑕疵也更明顯。",
     "image": ""
   },
   "settings/zeroCopy": {
@@ -75,18 +50,18 @@
     "image": ""
   },
   "settings/streamProfile": {
-    "title": "串流設定適用於",
-    "body": "選擇這些畫面設定所適用的連接方式：本地網絡，或通過互聯網的遙控遊玩。",
+    "title": "連接方式",
+    "body": "每種連接方式都有自己的設定：家庭網絡、互聯網或 VPN。開始遊戲時會自動使用對應的設定。",
     "image": ""
   },
   "settings/screenFor": {
     "title": "螢幕",
-    "body": "每個螢幕都有自己的畫面設定。主機自帶螢幕最多顯示 720p，要求較低的解像度可令畫面更穩定；電視上則看得出分別。akira 會在開始遊戲時自動選擇。",
+    "body": "每個螢幕都有自己的畫面設定：主機自帶螢幕和電視。開始遊戲時會自動選擇。",
     "image": ""
   },
   "settings/upscaleTarget": {
     "title": "放大到",
-    "body": "FSR 放大後的目標尺寸。akira 會向主機請求較低的解像度，其餘部分由 FSR 補足。在 Switch 2 上連接 4K 電視時，可選擇 1440p 和 2160p。",
+    "body": "主機傳送較小的畫面，在本機重建出更清晰的邊緣（FSR）。網絡有限時有用。超過螢幕尺寸後幾乎沒有效果。",
     "image": ""
   }
 }

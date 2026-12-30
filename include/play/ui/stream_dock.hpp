@@ -5,6 +5,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <arisa/async/task.hpp>
@@ -31,6 +32,7 @@
 #include "play/picture_profile.hpp"
 #include "play/stream_picture.hpp"
 #include "play/stream_profile.hpp"
+#include "settings/help_catalog.hpp"
 #include "settings/ui/control_options.hpp"
 #include "settings/ui/picture_options.hpp"
 #include "settings/ui/sound_options.hpp"
@@ -93,6 +95,8 @@ public:
         std::optional<StreamPicture> lighter;
         /// Whether that offer brought the player here.
         bool lighterFirst = false;
+        /// What each picture setting does, shown when the player stops on it.
+        const settings::HelpCatalog* help = nullptr;
 
         friend bool operator==(const Session&, const Session&) = default;
     };
@@ -124,6 +128,7 @@ private:
     auto dock(::arisa::composition::StateHandle<int> chosen, const std::vector<Panel>& shown) const
         -> ::arisa::composition::Element;
     auto streamPanel(const settings::ui::PictureOptions::Values& values) const -> ::arisa::composition::Element;
+    auto explained(::arisa::composition::Element row, std::string_view id) const -> ::arisa::composition::Element;
     auto bitrateRow(StreamProfile profile, const PictureProfile& shown) const -> ::arisa::composition::Element;
     static auto panelFor(StreamControls::Control control) -> Panel;
     auto controlsPanel(const settings::ui::ControlOptions::Values& values,

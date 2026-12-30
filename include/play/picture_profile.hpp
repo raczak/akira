@@ -30,11 +30,16 @@ public:
     int bitrate() const { return chosenBitrate; }
     int minBitrate() const;
     int maxBitrate() const;
+    /// The lines of the screen this picture is for.
+    int screenHeight() const;
+    int advisedBitrate() const;
 
     void chooseResolution(VideoResolution resolution);
     void chooseUpscale(int upscaleTarget);
     void chooseFps(VideoFps fps);
     void chooseBitrate(int bitrate);
+    /// Back to what suits this screen and this way to the console.
+    void chooseAdvised();
 
     void applyTo(StreamSettings& settings) const;
 

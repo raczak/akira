@@ -46,6 +46,7 @@
 #include "app/arisa/touch_row.hpp"
 #include "app/arisa/confirmation.hpp"
 #include "app/arisa/notices.hpp"
+#include "app/arisa/stage_screen.hpp"
 #include "app/arisa/overlay_palette.hpp"
 #include "app/arisa/rail.hpp"
 #include "app/arisa/shell_model.hpp"
@@ -354,7 +355,7 @@ public:
         , picture(stream, store, false)
         , sound(stream, store)
         , controls(controllers, store)
-        , help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "help", std::string())
+        , help(std::filesystem::path(AKIRA_RESOURCES_DIR) / "help", std::getenv("HELP_LANGUAGE") ? std::getenv("HELP_LANGUAGE") : "")
         , packs(AKIRA_RESOURCES_DIR)
         , settings(akira::settings::ui::SettingsModel::Parts{
               .store = store,
@@ -432,6 +433,58 @@ public:
         };
         return touch(at(from), provider::TouchPhase::began, 2) && touch(at(to), provider::TouchPhase::moved, 2)
             && touch(at(to), provider::TouchPhase::ended, 12);
+    }
+
+    /// The rows of the page the pad never stops on, going down from the top.
+    auto rowsStepped() -> std::vector<std::string>
+    {
+        const auto rowOf = [&](std::optional<composition::NodeId> at) {
+            std::string row;
+            while (at)
+            {
+                const auto record = introspection().node(*at);
+                if (!record)
+                    break;
+                if (!row.empty() && !record->key.empty())
+                    return record->key + "/" + row;
+                if (record->key.starts_with("arisa.list.row."))
+                    row = record->key;
+                at = record->parent;
+            }
+            return row;
+        };
+        std::set<std::string> visited;
+        static_cast<void>(pad(provider::Buttons{ provider::Button::dpad_right }));
+        for (const provider::Button way : { provider::Button::dpad_up, provider::Button::dpad_down })
+            for (std::optional<composition::NodeId> last; focused() != last;)
+            {
+                last = focused();
+                if (way == provider::Button::dpad_down)
+                    visited.insert(rowOf(last));
+                static_cast<void>(pad(provider::Buttons{ way }));
+            }
+        std::set<std::string> all;
+        for (const runtime::Introspection::NodeRecord& record : introspection().nodes())
+            if (record.key.starts_with("arisa.list.row."))
+                all.insert(rowOf(record.id));
+        std::vector<std::string> missed;
+        std::ranges::set_difference(all, visited, std::back_inserter(missed));
+        return missed;
+    }
+
+    /// Brings a row of the settings into view, as the pad does on its way down.
+    auto reach(std::string_view key) -> bool
+    {
+        if (focusedWithin("settings.pages") && !pad(provider::Buttons{ provider::Button::dpad_right }))
+            return false;
+        for (const provider::Button way : { provider::Button::dpad_down, provider::Button::dpad_up })
+            for (std::optional<composition::NodeId> last; focused() != last && !focusedWithin(key);)
+            {
+                last = focused();
+                if (!pad(provider::Buttons{ way }))
+                    return false;
+            }
+        return focusedWithin(key);
     }
 
     /// Whether the accent colour is drawn there, `up` points above the bottom of the element.
@@ -621,6 +674,7 @@ public:
                     .homeOffered = true,
                     .diagnostics = {},
                     .profile = akira::play::StreamProfile::Local,
+                    .help = &help,
                 },
                 streamCommands, controls, &picture, &sound, mapping, nullptr, *strings));
     }
@@ -658,6 +712,14 @@ public:
                     .lighterFirst = fromStrip,
                 },
                 streamCommands, controls, &picture, &sound, mapping, nullptr, *strings));
+    }
+
+    auto pixels() -> std::string
+    {
+        const auto image = providers.gpu().capture();
+        return image ? std::string(reinterpret_cast<const char*>(image->pixels().data()),
+                   static_cast<std::size_t>(image->width()) * image->height() * 4)
+                     : std::string();
     }
 
     auto upkeep() -> QuietMaintenance& { return maintenance; }
@@ -1288,6 +1350,19 @@ TEST(arisa_game_strip_leaves_the_game_alone)
     CHECK(shots.write("strip_lost"));
 }
 
+TEST(arisa_game_names_the_controller_that_runs_out)
+{
+    Shots shots;
+    shots.speak("fr");
+    REQUIRE(shots.start(components::ZStack(Shots::video(), akira::app::arisa::StageScreen(shots.notices))));
+    CHECK(shots.write("pad_low_before"));
+    const std::string before = shots.pixels();
+    shots.notices.notify(shots.text().format("akira/stream/pad_low", "Pro Controller"));
+    REQUIRE(shots.settle());
+    CHECK(shots.pixels() != before);
+    CHECK(shots.write("pad_low"));
+}
+
 TEST(arisa_menu_offers_a_lighter_picture_while_the_network_is_weak)
 {
     for (const bool fromStrip : { true, false })
@@ -1325,6 +1400,7 @@ TEST(arisa_picture_settings_keep_the_two_screens_apart)
     REQUIRE(shots.slide("picture.screen", 0.9F, 0.9F));
     REQUIRE(shots.settle(60));
     CHECK(shots.write("picture_tv"));
+    REQUIRE(shots.reach("picture.bitrate"));
     REQUIRE(shots.slide("picture.bitrate", 0.5F, 0.97F));
     CHECK_EQ(bitrate(StreamProfile::Local), handheld);
     CHECK(bitrate(StreamProfile::LocalTv) > tv);
@@ -1338,8 +1414,82 @@ TEST(arisa_picture_settings_keep_the_two_screens_apart)
     REQUIRE(docked.start(docked.shell()));
     REQUIRE(docked.settingsTab(2));
     const int before = docked.pictureOptions().profile(StreamProfile::LocalTv).bitrate();
+    REQUIRE(docked.reach("picture.bitrate"));
     REQUIRE(docked.slide("picture.bitrate", 0.5F, 0.97F));
     CHECK(docked.pictureOptions().profile(StreamProfile::LocalTv).bitrate() > before);
+}
+
+TEST(arisa_settings_pad_steps_over_no_row)
+{
+    using akira::settings::ui::SettingsScreen;
+    const char* only = std::getenv("PAGE_INDEX");
+    Shots probe;
+    const std::size_t pages = SettingsScreen::pages(probe.settingsModel()).size();
+    for (std::size_t page = 0; page < pages; ++page)
+    {
+        if (only && static_cast<std::size_t>(std::atoi(only)) != page)
+            continue;
+        Shots shots;
+        shots.streamSettings().setDitheringEnabled(true);
+        shots.model.ready();
+        shots.showHouse();
+        shots.model.showSettings(true);
+        REQUIRE(shots.start(shots.shell()));
+        REQUIRE(shots.settingsTab(page));
+        const std::vector<std::string> missed = shots.rowsStepped();
+        for (const std::string& row : missed)
+            std::printf("      page %zu steps over %s\n", page, row.c_str());
+        CHECK(missed.empty());
+    }
+}
+
+TEST(arisa_picture_settings_say_what_a_choice_gives)
+{
+    using akira::play::StreamProfile;
+    Shots shots;
+    shots.speak("fr");
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    CHECK(shots.shows("picture.outcome"));
+    akira::settings::ui::PictureOptions& edit = shots.pictureOptions();
+    edit.chooseUpscale(StreamProfile::Local, 1080);
+    REQUIRE(shots.settle());
+    for (const std::string_view row : { "picture.upscale", "picture.bitrate", "picture.rcas" })
+    {
+        const bool reached = shots.reach(row);
+        if (!reached)
+            std::printf("      not reached: %s\n", std::string(row).c_str());
+        CHECK(reached);
+        // The explanation comes to a player who stops on a row.
+        REQUIRE(shots.settle(70));
+        CHECK(shots.write("explained_" + std::string(row.substr(8))));
+    }
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_up }));
+    REQUIRE(shots.focusedWithin("picture.advised"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK(!edit.profile(StreamProfile::Local).upscaling());
+    CHECK_EQ(edit.profile(StreamProfile::Local).bitrate(), 10000);
+}
+
+TEST(arisa_menu_over_a_game_explains_the_picture)
+{
+    Shots shots;
+    shots.speak("fr");
+    REQUIRE(shots.start(shots.streamDock()));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
+    CHECK(shots.shows("stream-dock.outcome"));
+    shots.pictureOptions().chooseUpscale(akira::play::StreamProfile::Local, 1080);
+    shots.pictureOptions().chooseBitrate(akira::play::StreamProfile::Local, 20000);
+    REQUIRE(shots.settle());
+    CHECK(shots.write("explained_menu"));
+    for (int step = 0; step < 12 && !shots.focusedWithin("stream-dock.bitrate"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_up }));
+    REQUIRE(shots.focusedWithin("stream-dock.bitrate"));
+    REQUIRE(shots.settle(90));
+    CHECK(shots.write("explained_menu_bitrate"));
 }
 
 TEST(arisa_card_puts_playing_first_and_deleting_away)

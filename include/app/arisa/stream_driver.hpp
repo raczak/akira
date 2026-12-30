@@ -42,6 +42,7 @@
 #include "play/ui/couch.hpp"
 #include "play/ui/mapping.hpp"
 #include "play/ui/stream_commands.hpp"
+#include "settings/help_catalog.hpp"
 #include "settings/ui/control_options.hpp"
 #include "settings/ui/picture_options.hpp"
 #include "settings/ui/sound_options.hpp"
@@ -72,7 +73,7 @@ public:
 
 
     StreamDriver(Services& services, StreamStage& stage, Window& window, ShellModel& model, Notifier& notifier, settings::ui::ControlOptions& controlOptions, settings::ui::PictureOptions& picture,
-        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, network::ui::TunnelControl& tunnel, Couch couch,
+        settings::ui::SoundOptions& sound, play::ui::Mapping& mapping, network::ui::TunnelControl& tunnel, const settings::HelpCatalog& help, Couch couch,
         std::function<void()> ended);
     ~StreamDriver() override;
 
@@ -198,6 +199,7 @@ private:
     settings::ui::SoundOptions& sound;
     play::ui::Mapping& mapping;
     network::ui::TunnelControl& tunnel;
+    const settings::HelpCatalog& help;
     std::optional<TunnelWait> tunnelWait;
     Couch couch;
     Notifier& notifier;

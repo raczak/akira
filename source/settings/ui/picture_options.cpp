@@ -58,6 +58,11 @@ void PictureOptions::chooseBitrate(play::StreamProfile chosen, int bitrate)
     change(chosen, [bitrate](play::PictureProfile& edited) { edited.chooseBitrate(bitrate); });
 }
 
+void PictureOptions::useAdvised(play::StreamProfile chosen)
+{
+    change(chosen, [](play::PictureProfile& edited) { edited.chooseAdvised(); });
+}
+
 void PictureOptions::setRcas(bool enabled)
 {
     if (enabled == state.get().rcas)

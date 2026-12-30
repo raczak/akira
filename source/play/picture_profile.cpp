@@ -72,6 +72,21 @@ int PictureProfile::defaultBitrate(VideoResolution resolution) const
     return settings->defaultBitrate(resolution);
 }
 
+int PictureProfile::screenHeight() const
+{
+    if (screenOf(chosenProfile) == Screen::Tv)
+        return fsr4k ? 2160 : 1080;
+    return fsr4k ? 1080 : 720;
+}
+
+int PictureProfile::advisedBitrate() const
+{
+    const StreamPicture advised = StreamSettings::advised(chosenProfile);
+    if (routeOf(chosenProfile) == StreamProfile::Vpn && advised.resolution == chosenResolution)
+        return advised.bitrate;
+    return defaultBitrate(chosenResolution);
+}
+
 int PictureProfile::fitted(int bitrate) const
 {
     const int snapped = ((bitrate + bitrateStep / 2) / bitrateStep) * bitrateStep;
@@ -110,6 +125,15 @@ void PictureProfile::chooseFps(VideoFps fps)
 void PictureProfile::chooseBitrate(int bitrate)
 {
     chosenBitrate = fitted(bitrate);
+}
+
+void PictureProfile::chooseAdvised()
+{
+    const StreamPicture advised = StreamSettings::advised(chosenProfile);
+    target = 0;
+    chosenResolution = advised.resolution;
+    chosenFps = advised.fps;
+    chosenBitrate = fitted(advised.bitrate);
 }
 
 void PictureProfile::applyTo(StreamSettings& settings) const

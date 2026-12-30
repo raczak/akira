@@ -1,6 +1,7 @@
 #include "play/ui/stream_dock.hpp"
 #include "settings/ui/pad_choice.hpp"
 #include "settings/ui/pad_slider.hpp"
+#include "settings/ui/picture_words.hpp"
 
 #include <arisa/async/awaitables.hpp>
 #include <arisa/components/button.hpp>
@@ -498,21 +499,33 @@ auto StreamDock::soundPanel(Volume volume) const -> composition::Element
             .id(composition::ElementKey{ "stream-dock.volume" }));
 }
 
+auto StreamDock::explained(composition::Element row, std::string_view id) const -> composition::Element
+{
+    if (!session.help)
+        return row;
+    return std::move(row).help(session.help->title(id), session.help->body(id));
+}
+
 auto StreamDock::bitrateRow(StreamProfile profile, const PictureProfile& shown) const -> composition::Element
 {
     settings::ui::PictureOptions* edit = picture;
-    return components::VStack(
+    const settings::ui::PictureWords words(shown, *strings);
+    composition::Element row = components::VStack(
         components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::space::xs },
         components::HStack(components::Text(strings->text("akira/settings/bitrate_short")), components::Spacer(),
-            components::Text(strings->format("akira/settings/kbps", shown.bitrate()))
+            components::Text(words.bitrate())
                 .font(theme::Font::body.monospaced_digit())
                 .foreground_style(theme::ColourRole::secondary_label)),
         settings::ui::PadSlider(composition::Binding<double>([edit, profile] { return static_cast<double>(edit->profile(profile).bitrate()); },
                              [edit, profile](double value) { edit->chooseBitrate(profile, static_cast<int>(std::lround(value))); }),
             controls::ClosedRange<double>{ .lower_bound = static_cast<double>(shown.minBitrate()),
                 .upper_bound = static_cast<double>(shown.maxBitrate()) },
-            static_cast<double>(PictureProfile::bitrateStep), strings->text("akira/settings/bitrate_short"), *strings))
-        .id(composition::ElementKey{ "stream-dock.bitrate" });
+            static_cast<double>(PictureProfile::bitrateStep), strings->text("akira/settings/bitrate_short"), *strings));
+    // No height to spare for the verdict here: it comes with the explanation.
+    if (session.help)
+        row = std::move(row).help(session.help->title("settings/pictureBitrate"),
+            words.balanced() ? session.help->body("settings/pictureBitrate") : words.rate());
+    return std::move(row).id(composition::ElementKey{ "stream-dock.bitrate" });
 }
 
 auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values) const -> composition::Element
@@ -524,12 +537,13 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
     rows.push_back(components::Text(strings->text(screenOf(which) == Screen::Tv ? "akira/stream_menu/picture_tv" : "akira/stream_menu/picture_handheld"))
                        .font(theme::Font::title2)
                        .font_weight(theme::Font::Weight::semibold));
+    rows.push_back(settings::ui::PictureWords(shown, *strings).outcomeNote().id(composition::ElementKey{ "stream-dock.outcome" }));
     if (!shown.upscaling())
     {
         std::vector<std::pair<VideoResolution, std::string>> choices;
         for (const VideoResolution resolution : PictureProfile::resolutions())
             choices.emplace_back(resolution, strings->text("akira/settings/res_" + toString(resolution)));
-        rows.push_back(controls::Picker(strings->text("akira/settings/resolution"),
+        rows.push_back(explained(controls::Picker(strings->text("akira/settings/resolution"),
             composition::Binding<VideoResolution>([edit, which] { return edit->profile(which).resolution(); },
                 [edit, which](VideoResolution value) { edit->chooseResolution(which, value); }),
             [choices] {
@@ -537,20 +551,20 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
                 for (const auto& [resolution, label] : choices)
                     items.push_back(components::Text(label).tag(resolution));
                 return composition::Element(components::Group(std::move(items)));
-            })
-                           .id(composition::ElementKey{ "stream-dock.resolution" }));
+            }), "settings/pictureResolution")
+                       .id(composition::ElementKey{ "stream-dock.resolution" }));
     }
-    rows.push_back(composition::Element(settings::ui::PadChoice(strings->text("akira/settings/frame_rate"),
+    rows.push_back(explained(composition::Element(settings::ui::PadChoice(strings->text("akira/settings/frame_rate"),
         { strings->text("akira/settings/fps_30"), strings->text("akira/settings/fps_60") },
         composition::Binding<int>([edit, which] { return edit->profile(which).fps() == VideoFps::Fps60 ? 1 : 0; },
             [edit, which](int index) { edit->chooseFps(which, index == 1 ? VideoFps::Fps60 : VideoFps::Fps30); }),
-        *strings))
+        *strings)), "settings/pictureFps")
                        .id(composition::ElementKey{ "stream-dock.fps" }));
     rows.push_back(bitrateRow(which, shown));
     std::vector<std::pair<int, std::string>> targets{ { 0, strings->text("akira/settings/upscale_off") } };
     for (const int target : shown.upscaleTargets())
         targets.emplace_back(target, akira::text::format("{}p", target));
-    rows.push_back(controls::Picker(strings->text("akira/settings/upscale_to"),
+    rows.push_back(explained(controls::Picker(strings->text("akira/settings/upscale_to"),
         composition::Binding<int>([edit, which] { return edit->profile(which).upscaleTarget(); },
             [edit, which](int value) { edit->chooseUpscale(which, value); }),
         [targets] {
@@ -558,10 +572,10 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
             for (const auto& [target, label] : targets)
                 items.push_back(components::Text(label).tag(target));
             return composition::Element(components::Group(std::move(items)));
-        })
+        }), "settings/upscaleTarget")
                        .id(composition::ElementKey{ "stream-dock.upscale" }));
-    rows.push_back(controls::Toggle(strings->text("akira/settings/rcas"),
-        composition::Binding<bool>([rcas = values.rcas] { return rcas; }, [edit](bool value) { edit->setRcas(value); }))
+    rows.push_back(explained(controls::Toggle(strings->text("akira/settings/rcas"),
+        composition::Binding<bool>([rcas = values.rcas] { return rcas; }, [edit](bool value) { edit->setRcas(value); })), "settings/rcasEnabled")
                        .id(composition::ElementKey{ "stream-dock.rcas" }));
     rows.push_back(components::Button(strings->text("akira/stream_menu/apply_reconnect"),
         components::Image::SystemName{ "restart_alt" }, [commands = commands] { commands->restart(); })
@@ -571,7 +585,7 @@ auto StreamDock::streamPanel(const settings::ui::PictureOptions::Values& values)
                        .button_sizing(components::ButtonSizing::flexible)
                        .id(composition::ElementKey{ "stream-dock.restart" }));
     return components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
-                                  .spacing = theme::Space{ panelSpacing } },
+                                  .spacing = theme::Space{ colourSpacing } },
         std::move(rows));
 }
 

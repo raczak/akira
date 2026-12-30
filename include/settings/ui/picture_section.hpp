@@ -34,12 +34,10 @@ private:
     auto routePicker(::arisa::composition::StateHandle<play::StreamProfile> chosen, bool legacy) const
         -> ::arisa::composition::Element;
     auto screenPicker(::arisa::composition::StateHandle<std::optional<play::Screen>> chosen) const -> ::arisa::composition::Element;
-    auto adjustments(const SettingRows& rows) const -> ::arisa::composition::Element;
+    auto finish(const PictureOptions::Values& values, const SettingRows& rows) const -> ::arisa::composition::Element;
     auto renderer(const SettingRows& rows) const -> std::vector<::arisa::composition::Element>;
-    auto stream(const play::PictureProfile& profile) const -> ::arisa::composition::Element;
-    auto upscaling(const play::PictureProfile& profile, const PictureOptions::Values& values) const
-        -> ::arisa::composition::Element;
-    static auto helpId(play::StreamProfile profile, std::string_view row) -> std::string;
+    auto size(const play::PictureProfile& profile) const -> ::arisa::composition::Element;
+    auto flow(const play::PictureProfile& profile) const -> ::arisa::composition::Element;
     auto upscaleLabel(int target) const -> std::string;
 
     PictureOptions* options;
