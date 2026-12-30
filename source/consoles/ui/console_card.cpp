@@ -239,11 +239,23 @@ auto ConsoleCard::tag() const -> composition::Element
         case ConsoleEntry::Badge::Auto:
         case ConsoleEntry::Badge::Local: break;
     }
+    if (card.away)
+    {
+        key = "akira/hosts/route_away";
+        symbol = "lock";
+    }
+    if (const char* closed = ConsoleShelf::gateKey(card.gate))
+    {
+        key = closed;
+        symbol = card.gate == ConsoleShelf::Gate::NoNetwork ? "wifi_off"
+            : card.gate == ConsoleShelf::Gate::Unreachable  ? "error"
+                                                            : "wifi_find";
+    }
     const bool selectable = card.routes.size() > 1;
     std::vector<composition::Element> parts;
     parts.push_back(
         components::Image(components::Image::SystemName{ symbol }).font(theme::Font::system(14.0F, theme::Font::Weight::medium)));
-    parts.push_back(components::Text(strings->text(key)).font(theme::Font::system(14.0F)));
+    parts.push_back(components::Text(strings->text(key)).font(theme::Font::system(14.0F)).line_limit(1));
     if (selectable)
         parts.push_back(components::Image(components::Image::SystemName{ "chevron.down" })
                             .font(theme::Font::system(12.0F, theme::Font::Weight::semibold)));
@@ -313,7 +325,7 @@ auto ConsoleCard::actions() const -> composition::Element
         const bool plays = *card.action == ConsoleEntry::Action::Connect || *card.action == ConsoleEntry::Action::Wake;
         auto pressed = [commands = commands, name = card.target] { commands->primary(name); };
         composition::Element primary = plays
-            ? composition::Element(components::Button(actionText(), components::Image::SystemName{ "play_arrow" }, pressed))
+            ? composition::Element(components::Button(actionText(), components::Image::SystemName{ actionSymbol() }, pressed))
             : composition::Element(components::Button(actionText(), pressed));
         primary = std::move(primary)
                       .font(theme::Font::system(17.0F, theme::Font::Weight::semibold))
@@ -321,6 +333,10 @@ auto ConsoleCard::actions() const -> composition::Element
                       .id(composition::ElementKey{ card.catalogName + ".primary" });
         primary = prominent ? std::move(primary).button_style(components::ButtonStyle::glass_prominent())
                             : std::move(primary).button_style(components::ButtonStyle::glass(theme::Glass::clear()));
+        // Greyed but still under the pad: focus must not jump away and stay away
+        // while the network settles. Pressing it says what is being waited for.
+        if (waiting())
+            primary = std::move(primary).opacity(waitingOpacity);
         row.push_back(std::move(primary));
     }
     if (!card.options.empty())
@@ -332,13 +348,31 @@ auto ConsoleCard::actions() const -> composition::Element
     if (std::ranges::contains(card.options, ConsoleEntry::Option::Ignore))
         row.push_back(iconButton("visibility_off", "akira/hosts/ignore_console", "akira/common/ignore", card.catalogName + ".ignore", false,
             [commands = commands, name = card.catalogName] { commands->ignore(name); }));
-    if (missingLocally())
+    if (missingLocally() && !card.away && card.gate == ConsoleShelf::Gate::Open)
         row.push_back(components::Text(strings->text("akira/hosts/missing_locally"))
                           .font(theme::Font::callout)
                           .foreground_style(theme::ColourRole::secondary_label)
                           .line_limit(1)
                           .padding(theme::Edge::leading, theme::Space{ 4.0F }));
     return components::HStack(components::HStackOptions{ .spacing = theme::space::md }, std::move(row));
+}
+
+auto ConsoleCard::waiting() const -> bool
+{
+    return card.gate != ConsoleShelf::Gate::Open && card.gate != ConsoleShelf::Gate::Unreachable;
+}
+
+auto ConsoleCard::actionSymbol() const -> const char*
+{
+    switch (card.gate)
+    {
+        case ConsoleShelf::Gate::NoNetwork: return "wifi_off";
+        case ConsoleShelf::Gate::Looking:
+        case ConsoleShelf::Gate::Opening: return "hourglass";
+        case ConsoleShelf::Gate::Unreachable: return "refresh";
+        case ConsoleShelf::Gate::Open: break;
+    }
+    return "play_arrow";
 }
 
 auto ConsoleCard::missingLocally() const -> bool
@@ -348,6 +382,14 @@ auto ConsoleCard::missingLocally() const -> bool
 
 auto ConsoleCard::statusText() const -> std::string
 {
+    switch (card.gate)
+    {
+        case ConsoleShelf::Gate::NoNetwork: return strings->text("akira/hosts/status_offline");
+        case ConsoleShelf::Gate::Looking:
+        case ConsoleShelf::Gate::Opening: return strings->text("akira/hosts/status_searching");
+        case ConsoleShelf::Gate::Unreachable: return strings->text("akira/hosts/status_unreachable");
+        case ConsoleShelf::Gate::Open: break;
+    }
     switch (card.status)
     {
         case ConsoleEntry::Status::Link: return strings->text("akira/hosts/link");
@@ -360,7 +402,8 @@ auto ConsoleCard::statusText() const -> std::string
     {
         case ConsoleShelf::Presence::Ready: return strings->text("akira/hosts/ready");
         case ConsoleShelf::Presence::RestMode: return strings->text("akira/hosts/rest_mode");
-        case ConsoleShelf::Presence::NotNearby: return strings->text("akira/hosts/not_nearby");
+        case ConsoleShelf::Presence::NotNearby:
+            return strings->text(card.away ? "akira/hosts/status_silent" : "akira/hosts/not_nearby");
         case ConsoleShelf::Presence::Unknown: break;
     }
     switch (card.presence)
@@ -375,6 +418,10 @@ auto ConsoleCard::statusText() const -> std::string
 
 auto ConsoleCard::statusColour() const -> theme::ColourValue
 {
+    if (card.gate == ConsoleShelf::Gate::NoNetwork || card.gate == ConsoleShelf::Gate::Unreachable)
+        return theme::ColourRole::red;
+    if (waiting())
+        return theme::ColourRole::accent;
     switch (card.status)
     {
         case ConsoleEntry::Status::Link: return theme::ColourRole::accent;
@@ -397,6 +444,10 @@ auto ConsoleCard::actionText() const -> std::string
 {
     if (!card.action)
         return {};
+    if (card.gate == ConsoleShelf::Gate::Unreachable)
+        return strings->text("akira/hosts/try_again");
+    if (card.gate == ConsoleShelf::Gate::Looking || card.gate == ConsoleShelf::Gate::Opening)
+        return strings->text("akira/hosts/play_soon");
     switch (*card.action)
     {
         case ConsoleEntry::Action::Connect: return strings->text("akira/hosts/play");

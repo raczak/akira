@@ -1,5 +1,6 @@
 #include "test_util.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -491,8 +492,17 @@ TEST(arisa_fake_consoles_fill_the_grid_as_paired_consoles)
 
 namespace {
 
+using akira::network::Reach;
+using akira::network::TunnelMode;
+using Use = akira::network::ui::TunnelControl::Use;
+
 class ScriptedTunnel final : public akira::network::Tunnel {
 public:
+    explicit ScriptedTunnel(TunnelMode mode)
+        : chosen(mode)
+    {
+    }
+
     auto configured() const -> bool override { return true; }
     auto connected() const -> bool override { return open && !dead; }
     auto address() const -> std::string override { return "10.8.0.6"; }
@@ -508,26 +518,47 @@ public:
     }
     void disconnect() override { open = false; }
     void restartSearch() override { ++searches; }
-    auto opensAtLaunch() const -> bool override { return atLaunch; }
-    void setOpensAtLaunch(bool enabled) override { atLaunch = enabled; }
+    auto mode() const -> TunnelMode override { return chosen; }
+    void setMode(TunnelMode mode) override { chosen = mode; }
+    auto localAddress() const -> std::string override { return local; }
+    auto homeLook() const -> HomeLook override
+    {
+        return [this](const std::atomic<bool>& dropped) {
+            ++looks;
+            if (duringLook)
+                std::exchange(duringLook, nullptr)();
+            return home && !dropped.load();
+        };
+    }
 
     bool open = false;
     bool dead = false;
     bool reachable = true;
-    bool atLaunch = false;
+    TunnelMode chosen = TunnelMode::Manual;
+    std::string local = "192.168.1.50";
+    bool home = false;
+    mutable std::function<void()> duringLook;
+    mutable int looks = 0;
     std::function<void()> meanwhile;
     int connects = 0;
     int searches = 0;
 };
 
 struct TunnelBench {
-    void pass(std::chrono::seconds steps, bool busy = false)
+    explicit TunnelBench(TunnelMode mode = TunnelMode::Manual)
+        : tunnel(mode)
+    {
+    }
+
+    auto reach() const -> Reach { return control.view().get().reach; }
+
+    void pass(std::chrono::seconds steps, Use use = Use::Idle)
     {
         for (auto step = std::chrono::seconds{0}; step < steps; ++step)
         {
             now += std::chrono::seconds{1};
             wall += std::chrono::seconds{1};
-            control.tick(now, wall, busy);
+            control.tick(now, wall, use);
         }
     }
 
@@ -561,7 +592,7 @@ TEST(tunnel_control_reopens_after_the_console_slept_but_not_while_playing)
     bench.control.connect();
     bench.pass(std::chrono::seconds{3});
     bench.wall += std::chrono::minutes{5};
-    bench.pass(std::chrono::seconds{5}, true);
+    bench.pass(std::chrono::seconds{5}, Use::Playing);
     CHECK(bench.tunnel.connects == 1);
     bench.pass(std::chrono::seconds{2});
     CHECK(bench.tunnel.connects == 2);
@@ -594,11 +625,11 @@ TEST(tunnel_control_shows_the_tunnel_lost_even_while_playing)
     bench.control.connect();
     bench.pass(std::chrono::seconds{3});
     bench.tunnel.dead = true;
-    bench.pass(std::chrono::seconds{2}, true);
+    bench.pass(std::chrono::seconds{2}, Use::Playing);
     CHECK(!bench.control.view().get().connected);
     CHECK(bench.tunnel.connects == 1);
     bench.tunnel.dead = false;
-    bench.pass(std::chrono::seconds{2}, true);
+    bench.pass(std::chrono::seconds{2}, Use::Playing);
     CHECK(bench.control.view().get().connected);
 }
 
@@ -625,20 +656,186 @@ TEST(tunnel_control_holds_a_connection_while_the_tunnel_comes_back)
     CHECK(bench.control.recovering(bench.wall));
 }
 
-TEST(tunnel_control_opens_at_launch_only_when_asked_to)
+TEST(tunnel_control_opens_nothing_by_itself_in_manual_mode)
 {
     TunnelBench manual;
     manual.pass(std::chrono::seconds{60});
     CHECK(manual.tunnel.connects == 0);
-    TunnelBench automatic;
-    automatic.control.openAtLaunch(true);
-    CHECK(automatic.control.view().get().atLaunch);
-    automatic.tunnel.reachable = false;
-    automatic.pass(std::chrono::seconds{2});
-    CHECK(!automatic.control.view().get().connected);
-    automatic.tunnel.reachable = true;
-    automatic.pass(std::chrono::seconds{12});
-    CHECK(automatic.control.view().get().connected);
+    CHECK(manual.tunnel.looks == 0);
+    CHECK(manual.reach() == Reach::Unmanaged);
+    manual.tunnel.local.clear();
+    manual.pass(std::chrono::seconds{2});
+    CHECK(manual.reach() == Reach::Offline);
+}
+
+TEST(tunnel_control_keeps_the_tunnel_closed_at_home)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    CHECK(bench.reach() == Reach::Looking);
+    CHECK(bench.control.recovering(bench.wall));
+    bench.tunnel.home = true;
+    bench.pass(std::chrono::minutes{10});
+    CHECK(bench.reach() == Reach::Home);
+    CHECK(!bench.control.recovering(bench.wall));
+    CHECK(bench.tunnel.connects == 0);
+    CHECK(bench.tunnel.looks == 1);
+}
+
+TEST(tunnel_control_opens_the_tunnel_by_itself_away_from_home)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.tunnel.duringLook = [&bench] { CHECK(bench.reach() == Reach::Looking); };
+    bench.tunnel.meanwhile = [&bench] {
+        CHECK(bench.reach() == Reach::Opening);
+        CHECK(bench.control.recovering(bench.wall));
+    };
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.reach() == Reach::Opening);
+    CHECK(bench.control.view().get().connected);
+    CHECK(!bench.control.recovering(bench.wall));
+    bench.pass(std::chrono::seconds{10});
+    CHECK(bench.reach() == Reach::Away);
+    CHECK(bench.tunnel.connects == 1);
+}
+
+TEST(tunnel_control_waits_for_the_wifi_before_anything)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.tunnel.local.clear();
+    bench.pass(std::chrono::minutes{2});
+    CHECK(bench.reach() == Reach::Offline);
+    CHECK(bench.tunnel.connects == 0);
+    CHECK(bench.tunnel.looks == 0);
+    bench.tunnel.local = "10.0.0.8";
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.control.view().get().connected);
+}
+
+TEST(tunnel_control_follows_the_console_from_home_to_away_and_back)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.tunnel.home = true;
+    bench.pass(std::chrono::seconds{30});
+    CHECK(bench.reach() == Reach::Home);
+    // Packed up, opened again at the in-laws, whose network hands out the same addresses.
+    bench.tunnel.home = false;
+    bench.wall += std::chrono::hours{3};
+    CHECK(bench.control.recovering(bench.wall));
+    bench.pass(std::chrono::seconds{10});
+    CHECK(bench.reach() == Reach::Away);
+    // Back home.
+    bench.tunnel.home = true;
+    bench.wall += std::chrono::hours{8};
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.reach() == Reach::Home);
+    CHECK(!bench.tunnel.open);
+}
+
+TEST(tunnel_control_notices_a_console_that_answers_late_at_home)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.pass(std::chrono::seconds{10});
+    CHECK(bench.reach() == Reach::Away);
+    bench.tunnel.home = true;
+    // Not under a game, and not while one starts.
+    bench.pass(std::chrono::minutes{2}, Use::Playing);
+    bench.pass(std::chrono::minutes{2}, Use::Starting);
+    CHECK(bench.tunnel.open);
+    bench.pass(std::chrono::seconds{25});
+    CHECK(bench.reach() == Reach::Home);
+    CHECK(!bench.tunnel.open);
+}
+
+TEST(tunnel_control_says_when_home_cannot_be_reached_and_tries_quietly)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.tunnel.reachable = false;
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.reach() == Reach::Unreachable);
+    CHECK(!bench.control.recovering(bench.wall));
+    bench.tunnel.meanwhile = [&bench] { CHECK(bench.reach() == Reach::Unreachable); };
+    bench.pass(std::chrono::seconds{12});
+    CHECK(bench.tunnel.connects == 2);
+    // Asked for by hand, the same try shows.
+    bench.tunnel.meanwhile = [&bench] { CHECK(bench.reach() == Reach::Opening); };
+    bench.tunnel.reachable = true;
+    bench.control.retry();
+    CHECK(bench.control.view().get().connected);
+}
+
+TEST(tunnel_control_brings_back_a_tunnel_lost_away)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.pass(std::chrono::seconds{10});
+    bench.tunnel.dead = true;
+    bench.pass(std::chrono::seconds{30}, Use::Playing);
+    CHECK(bench.tunnel.connects == 1);
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.tunnel.connects == 2);
+    CHECK(bench.control.view().get().connected);
+}
+
+TEST(tunnel_control_drops_a_try_when_the_wifi_goes)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.tunnel.duringLook = [&bench] {
+        bench.tunnel.local.clear();
+        bench.pass(std::chrono::seconds{2});
+        CHECK(bench.reach() == Reach::Offline);
+    };
+    bench.pass(std::chrono::seconds{3});
+    CHECK(bench.tunnel.connects == 0);
+    CHECK(bench.reach() == Reach::Offline);
+    CHECK(!bench.control.view().get().connecting);
+}
+
+TEST(tunnel_control_changes_hands_between_automatic_and_manual)
+{
+    TunnelBench bench(TunnelMode::Automatic);
+    bench.pass(std::chrono::seconds{10});
+    bench.control.choose(TunnelMode::Manual);
+    CHECK(bench.tunnel.chosen == TunnelMode::Manual);
+    CHECK(bench.tunnel.open);
+    bench.control.disconnect();
+    bench.pass(std::chrono::minutes{2});
+    CHECK(!bench.tunnel.open);
+    CHECK(bench.reach() == Reach::Unmanaged);
+    bench.control.choose(TunnelMode::Automatic);
+    bench.pass(std::chrono::seconds{2});
+    CHECK(bench.tunnel.open);
+    // Handed over in the middle of a try: that try does not count any more.
+    bench.tunnel.dead = true;
+    bench.tunnel.meanwhile = [&bench] { bench.control.choose(TunnelMode::Manual); };
+    bench.pass(std::chrono::seconds{30});
+    CHECK(!bench.tunnel.open);
+    CHECK(!bench.control.view().get().connecting);
+}
+
+TEST(console_shelf_closes_the_gate_until_the_network_is_ready)
+{
+    using Gate = akira::consoles::ui::ConsoleShelf::Gate;
+    using Entry = akira::consoles::ConsoleEntry;
+    using libchiaking::consoles::Presence;
+    akira::consoles::ui::ConsoleShelf::Card card;
+    card.action = Entry::Action::Wake;
+    const auto gate = [&card](Reach reach) { return akira::consoles::ui::ConsoleShelf::gateOf(card, reach); };
+    CHECK(gate(Reach::Looking) == Gate::Looking);
+    CHECK(gate(Reach::Opening) == Gate::Opening);
+    CHECK(gate(Reach::Unreachable) == Gate::Unreachable);
+    for (const Reach fine : { Reach::Unmanaged, Reach::Home, Reach::Away })
+        CHECK(gate(fine) == Gate::Open);
+    // An answer from the console itself opens it at once.
+    card.status = Entry::Status::Ready;
+    CHECK(gate(Reach::Looking) == Gate::Open);
+    CHECK(gate(Reach::Offline) == Gate::NoNetwork);
+    // Over the internet no tunnel is involved.
+    card.status = Entry::Status::Presence;
+    card.badge = Entry::Badge::Remote;
+    CHECK(gate(Reach::Unreachable) == Gate::Open);
+    CHECK(gate(Reach::Offline) == Gate::NoNetwork);
+    card.badge = Entry::Badge::Local;
+    card.action = Entry::Action::Link;
+    CHECK(gate(Reach::Offline) == Gate::Open);
 }
 
 TEST(tunnel_control_cancels_a_connect_in_progress)

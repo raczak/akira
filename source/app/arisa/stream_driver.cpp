@@ -453,6 +453,14 @@ void StreamDriver::followTunnel()
     open(*held.target, held.handover);
 }
 
+auto StreamDriver::networkUse() const -> network::ui::TunnelControl::Use
+{
+    using Use = network::ui::TunnelControl::Use;
+    if (connection)
+        return Use::Playing;
+    return tunnelWait || preparing || picker || fileLogQuestion ? Use::Starting : Use::Idle;
+}
+
 void StreamDriver::tick()
 {
     if (couchVisible())
@@ -511,6 +519,7 @@ void StreamDriver::enterVideo()
     stopConnectLog();
     padsOwned.emplace(stage.blockInput());
     services.platform.display().streaming(true);
+    screenKeptOn = stage.keepScreenOn();
     model.streaming();
     hud.claimTouches();
     if (play::InputManager* input = services.session.get().getInputManager())
@@ -523,14 +532,37 @@ void StreamDriver::enterVideo()
 void StreamDriver::followMenu()
 {
     play::InputManager* input = services.session.get().getInputManager();
-    const bool held = input != nullptr && input->menuHeld();
-    if (menuHold.update(held, play::MenuHold::Clock::now()))
+    const bool touched = input != nullptr && input->menuTouched();
+    const bool held = touched || (input != nullptr && input->menuHeld());
+    const play::MenuHold::Clock::time_point now = play::MenuHold::Clock::now();
+    const bool opens = menuHold.update(held, now, touched ? play::MenuHold::touchTime : play::MenuHold::buttonTime);
+    showHold(touched ? 0.0F : menuHold.progress(now));
+    if (opens)
         openDock();
+}
+
+void StreamDriver::showHold(float progress)
+{
+    if (progress <= 0.0F)
+    {
+        holdHint.reset();
+        return;
+    }
+    holdProgress.set(progress);
+    if (!holdHint)
+        holdHint.emplace(stage.overlays().show(composition::OverlayLayer::hud,
+            play::ui::MenuHoldHint(holdProgress, services.strings),
+            runtime::OverlayBehaviour{
+                .input = composition::OverlayInput::passthrough,
+                .alignment = composition::Alignment::top,
+                .transition = ::arisa::motion::Transition::opacity(),
+            }));
 }
 
 void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening)
 {
     play::Session& session = services.session.get();
+    holdHint.reset();
     connection->setInputSuppressed(true);
     session.setVideoPaused(true);
     session.muteHaptics(true);
@@ -780,6 +812,8 @@ void StreamDriver::stop()
     if (video == Video::shown)
         services.session.get().claimTouches(nullptr);
     padsOwned.reset();
+    holdHint.reset();
+    screenKeptOn.reset();
     stage.close();
     if (video == Video::shown)
         services.platform.display().streaming(false);
@@ -871,6 +905,8 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
         .waking = flow.notice() == play::ConnectFlow::Notice::Waking,
     });
     const std::string reason = services.strings.text(ending.reasonKey());
+    // Losing a game that was running is worth one press to get back, not a walk through the list.
+    const bool wasPlaying = sessionStarted && !ending.duringConnect();
     const std::string failure = ending.explained(services.strings.text(ending.connectFailureKey()));
     if (ending.verdict() == play::SessionEnding::Verdict::Reconnect)
     {
@@ -898,7 +934,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
     fail(ending.duringConnect()
             ? services.strings.format("akira/connection/connect_failed_title", failure)
             : services.strings.format("akira/stream/session_ended", reason),
-        false);
+        wasPlaying);
 }
 
 void StreamDriver::onRefused(const libchiaking::play::StartRefusal& refusal)

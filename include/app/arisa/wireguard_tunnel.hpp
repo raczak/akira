@@ -16,8 +16,10 @@ public:
     auto connect() -> bool override;
     void disconnect() override;
     void restartSearch() override;
-    auto opensAtLaunch() const -> bool override;
-    void setOpensAtLaunch(bool enabled) override;
+    auto mode() const -> network::TunnelMode override;
+    void setMode(network::TunnelMode mode) override;
+    auto localAddress() const -> std::string override;
+    auto homeLook() const -> HomeLook override;
 
 private:
     Services& services;

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include <libchiaking/platform/platform.hpp>
+#include "network/tunnel.hpp"
 #include "settings/section.hpp"
 
 namespace akira::settings {
@@ -51,8 +52,8 @@ public:
     int wakingWaitSeconds() const { return wakingWait; }
     void setWakingWaitSeconds(int seconds);
 
-    bool tunnelAtLaunch() const { return openTunnel; }
-    void setTunnelAtLaunch(bool enabled) { openTunnel = enabled; }
+    TunnelMode tunnelMode() const { return tunnel; }
+    void setTunnelMode(TunnelMode mode) { tunnel = mode; }
 
     int companionPort() const { return companion; }
     void setCompanionPort(int port);
@@ -71,7 +72,7 @@ private:
     std::string subnets;
     std::vector<libchiaking::platform::IpAddress> dnsServers;
     bool reconnect = true;
-    bool openTunnel = false;
+    TunnelMode tunnel = TunnelMode::Automatic;
     int companion = 8080;
     int wakingWait = defaultWakingWait;
 };

@@ -9,6 +9,7 @@
 
 #include <switch.h>
 
+#include "platform/pads/couch/pad_presence.hpp"
 #include "platform/pads/couch/controller_timing.hpp"
 #include "platform/pads/couch/pad_path.hpp"
 #include "platform/pads/provider.hpp"
@@ -83,6 +84,8 @@ private:
     bool isClaimableNpadLocked(HidNpadIdType npad) const;
     void pollCouchClaim(Callbacks& callbacks);
     void pollPadArrivals(Callbacks& callbacks);
+    void followPrimary(const PadPresence::Seen& seen, timing::TimePoint now);
+    std::optional<PadPresence::Npad> bound() const;
     uint64_t couchNpadMask() const;
 
     const play::ControllerSettings& m_controllers;
@@ -102,6 +105,7 @@ private:
     std::function<void(HidNpadIdType, uint8_t)> m_on_couch_joined;
     std::function<void(HidNpadIdType, uint8_t)> m_on_couch_disconnected;
     std::function<void(HidNpadIdType)> m_on_pad_arrived;
+    PadPresence m_presence;
     uint32_t m_connected_mask = 0;
     uint32_t m_announced_mask = 0;
     bool     m_arrival_primed = false;

@@ -12,6 +12,7 @@
 #include "play/gesture_timing.hpp"
 #include "platform/pads/pad.hpp"
 #include "play/sample_cadence.hpp"
+#include "play/menu_key.hpp"
 #include "play/screenshot_chord.hpp"
 #include "play/touch_tracker.hpp"
 #include "platform/pads/provider.hpp"
@@ -43,6 +44,8 @@ public:
     void sendRumble(float left, float right, float freqLow, float freqHigh,
         float nonNativeScale = 1.0f);
     bool menuHeld() const { return m_menu_held.load(std::memory_order_acquire); }
+    /// Whether three fingers rest on the screen, the way to the menu without a button.
+    bool menuTouched() const { return m_menu_touched.load(std::memory_order_acquire); }
     void setScreenshotChord(bool enabled) { m_screenshot_chord.store(enabled, std::memory_order_release); }
 
     void applyPadInput(akira::platform::Pad& pad, libchiaking::controllers::ControllerState& state);
@@ -64,6 +67,8 @@ private:
     auto applyMappedButtons(akira::platform::Pad& pad, libchiaking::controllers::ControllerState& state) const -> u64;
     auto consumedByCombos(const ButtonMapping& mapping, u64 buttons) const -> u64;
     auto consumedBySwipes(const ButtonMapping& mapping) const -> u64;
+    auto menuOpensConsoleMenu() const -> bool;
+    auto menuCombo(const akira::platform::Pad& pad) const -> bool;
     static void applyDpad(libchiaking::controllers::ControllerState& state, u64 dpadButtons);
     void applyMapping(const ButtonMapping& mapping, libchiaking::controllers::ControllerState& state, u64 buttons,
         u64 consumedButtons) const;
@@ -75,9 +80,14 @@ private:
     const ControllerSettings& m_controllers;
     std::mutex& m_state_mutex;
     std::atomic<bool> m_menu_held{false};
+    std::atomic<bool> m_menu_touched{false};
+    play::MenuKey m_menu_key;
+    play::ReleaseFirst m_release_first;
+    play::ReleaseFirst m_release_native_first;
     std::atomic<bool> m_screenshot_chord{false};
     play::ScreenshotChord m_chord;
     u64 m_swallowed = 0;
+    u64 m_added = 0;
     std::optional<RumbleWave> m_rumble_pending;
     std::optional<RumbleWave> m_rumble_sent;
 

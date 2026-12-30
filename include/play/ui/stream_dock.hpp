@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -10,6 +11,8 @@
 #include <arisa/composition/component.hpp>
 #include <arisa/composition/context.hpp>
 #include <arisa/composition/element.hpp>
+#include <arisa/composition/focus_binding.hpp>
+#include <arisa/composition/focus_state.hpp>
 #include <arisa/theme/colour_value.hpp>
 #include <arisa/composition/state_handle.hpp>
 #include <arisa/composition/state_key.hpp>
@@ -35,7 +38,7 @@ namespace akira::play::ui {
 
 class StreamDock final : public ::arisa::composition::Component {
 public:
-    enum class Panel { Stream, Colour, Sound, Statistics, Controls, Players, Session };
+    enum class Panel { Session, Stream, Colour, Sound, Statistics, Controls, Players };
 
     static constexpr float panelWidth = 700.0F;
 
@@ -46,12 +49,19 @@ public:
     static constexpr float colourSpacing = 14.0F;
     static constexpr float sliderSpacing = 6.0F;
     static constexpr float dockGap = 14.0F;
-    static constexpr float dockBottom = 22.0F;
+    static constexpr float dockBottom = 12.0F;
+    static constexpr float dimming = 0.38F;
+    static constexpr float choiceHeight = 104.0F;
+    static constexpr float continueHeight = 68.0F;
+    static constexpr float choiceIcon = 28.0F;
+    static constexpr float choiceInset = 28.0F;
+    static constexpr ::arisa::composition::FocusState<bool> continuing{ "stream-dock-continue" };
     static constexpr float tileRadius = 12.0F;
     static constexpr float mappingHeight = 430.0F;
     static constexpr ::arisa::provider::Buttons passedButtons{ ::arisa::provider::Button::a, ::arisa::provider::Button::b,
         ::arisa::provider::Button::x, ::arisa::provider::Button::y, ::arisa::provider::Button::dpad_up,
-        ::arisa::provider::Button::dpad_down, ::arisa::provider::Button::dpad_left, ::arisa::provider::Button::dpad_right };
+        ::arisa::provider::Button::dpad_down, ::arisa::provider::Button::dpad_left, ::arisa::provider::Button::dpad_right,
+        ::arisa::provider::Button::l, ::arisa::provider::Button::r };
     static constexpr ::arisa::runtime::PassedInput passedInput{ .left_stick = true, .right_stick = true, .touch = true };
 
     struct Session {
@@ -74,7 +84,7 @@ public:
     static constexpr ::arisa::composition::StateKey<int> topic{ "stream-dock-topic", 0 };
     static constexpr float tileMinimum = 138.0F;
     static constexpr float tileSpacing = 12.0F;
-    static constexpr float diagnosticsHeight = 470.0F;
+    static constexpr float diagnosticsHeight = 400.0F;
     static constexpr std::array<const char*, 3> topics{ "akira/diagnostics/topic_wifi", "akira/diagnostics/topic_speed",
         "akira/diagnostics/topic_resolution" };
 
@@ -106,8 +116,13 @@ private:
         ::arisa::composition::StateHandle<DiagnosticsAppearance> look, ::arisa::composition::StateHandle<int> chosenTopic,
         const settings::ui::ControlOptions::Values& pad, ::arisa::composition::StateHandle<bool> board,
         const std::optional<settings::ui::PictureOptions::Values>& values,
-        const std::optional<settings::ui::SoundOptions::Values>& heard) const -> ::arisa::composition::Element;
-    auto powerPanel() const -> ::arisa::composition::Element;
+        const std::optional<settings::ui::SoundOptions::Values>& heard, ::arisa::composition::FocusBinding<bool> resting) const
+        -> ::arisa::composition::Element;
+    auto powerPanel(const DiagnosticsReport& report, ::arisa::composition::FocusBinding<bool> resting) const
+        -> ::arisa::composition::Element;
+    auto sessionHeader(const DiagnosticsReport& report) const -> ::arisa::composition::Element;
+    auto sessionChoice(const char* key, const char* image, std::string id, float width, std::function<void()> chosen) const
+        -> ::arisa::composition::Element;
     auto colourPanel(const play::ColourAdjustments& colour) const -> ::arisa::composition::Element;
     auto colourRow(const play::ColourAdjustments& colour, play::ColourAdjustments::Channel channel) const
         -> ::arisa::composition::Element;

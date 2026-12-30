@@ -110,6 +110,8 @@ UpdateCheckResult UpdateManager::checkForUpdate(const std::string& channel) {
     if (!arr.is_array()) {
         return std::unexpected("Unexpected release list");
     }
+    if (arr.empty())
+        return std::nullopt;
 
     const std::string self = app::version::semver();
     bool wantRc = (channel == "rc");

@@ -35,6 +35,8 @@ public:
     [[nodiscard]] auto takeRefusal() -> std::optional<std::string>;
 
     auto overlays() -> ::arisa::runtime::Overlays&;
+    /// Keeps the screen from dimming; a game played on a controller looks idle to the console.
+    auto keepScreenOn() -> std::optional<::arisa::provider::DimmingInhibit>;
     auto blockInput() -> ::arisa::runtime::InputBlock;
     auto passInput(::arisa::provider::Buttons buttons, ::arisa::runtime::PassedInput passed)
         -> ::arisa::runtime::InputPassthrough;

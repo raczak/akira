@@ -33,6 +33,7 @@ public:
     static constexpr float eyebrowTracking = 2.2F;
     static constexpr float tagRadius = 9.0F;
     static constexpr float iconSide = 44.0F;
+    static constexpr float waitingOpacity = 0.45F;
     static constexpr float cardRadius = 26.0F;
     static constexpr float bottomShade = 0.72F;
     static constexpr float leadingShade = 0.5F;
@@ -76,6 +77,9 @@ private:
     auto statusColour() const -> ::arisa::theme::ColourValue;
     auto actionText() const -> std::string;
     auto missingLocally() const -> bool;
+    /// Whether the network has to get ready before this console can be played.
+    auto waiting() const -> bool;
+    auto actionSymbol() const -> const char*;
 
     ConsoleShelf::Card card;
     bool compact;

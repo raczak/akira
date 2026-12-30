@@ -35,9 +35,10 @@ namespace akira::consoles::ui {
 class ConsoleOperations final : public ConsoleCommands {
 public:
     using SetUp = std::function<void()>;
+    using Retry = std::function<void()>;
 
     ConsoleOperations(app::Services& services, ConsoleShelf& shelf, RecentShelf& recent, app::Notifier& notifier,
-        ConsoleStarter& starter, SetUp setUp);
+        ConsoleStarter& starter, SetUp setUp, Retry retry);
     ~ConsoleOperations() override;
 
     ConsoleOperations(const ConsoleOperations&) = delete;
@@ -72,6 +73,8 @@ private:
 
 
     auto host(const std::string& catalogName) const -> Host*;
+    /// Whether the network is not ready for that console, after telling the player so.
+    auto held(const std::string& catalogName) -> bool;
     auto pairingAccount() const -> std::optional<accounts::PairingAccount>;
     auto actions() const -> ConsoleActions;
     auto list() const -> ConsoleList;
@@ -102,6 +105,7 @@ private:
     app::Notifier& notifier;
     ConsoleStarter& starter;
     SetUp setUp;
+    Retry retry;
     RecentTitles titles;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 };

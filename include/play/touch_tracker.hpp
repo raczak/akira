@@ -38,6 +38,7 @@ public:
     void update(libchiaking::controllers::ControllerInput& input, const akira::platform::Pad& pad, u64 buttons,
         gesture::TimePoint now);
     void forget();
+    auto menuAsked() const -> bool { return m_menu_asked; }
     void dropOverlayDrag() { m_overlay_drag_finger.reset(); }
     auto swiping(std::size_t direction) const -> bool { return m_swipes[direction].touchId.has_value(); }
 
@@ -45,6 +46,7 @@ private:
     static constexpr std::uint32_t touchscreenMaxX = 1280;
     static constexpr std::uint32_t touchscreenMaxY = 720;
     static constexpr std::uint32_t borderWidth = 64;
+    static constexpr int menuFingers = 3;
     static constexpr std::array<const char*, 4> swipeNames{ "UP", "DOWN", "LEFT", "RIGHT" };
 
     struct Contact {
@@ -130,6 +132,9 @@ private:
     std::array<SyntheticSwipe, 4> m_swipes{};
     TouchpadClick m_click;
     int m_prev_touch_count = 0;
+    bool m_menu_asked = false;
+    /// Fingers that belong to the menu do not reach the game until all are lifted.
+    bool m_wait_for_lift = false;
     gesture::TimePoint m_next_touch_warning{};
 };
 

@@ -1,6 +1,8 @@
 #include "test_util.hpp"
 
 #include "play/menu_hold.hpp"
+#include "play/menu_key.hpp"
+#include <cmath>
 #include "play/paused_frame.hpp"
 #include "play/session_ending.hpp"
 #include "play/stream_recovery.hpp"
@@ -114,20 +116,65 @@ TEST(stream_route_picks_profile_and_context)
     CHECK_EQ(StreamRoute(false, false, true).context(), std::string("PS5 \xc2\xb7 Direct"));
 }
 
-TEST(menu_hold_opens_after_three_seconds)
+TEST(menu_hold_opens_once_per_hold_and_shows_how_far_it_is)
 {
+    using std::chrono::milliseconds;
     MenuHold hold;
     const auto start = MenuHold::Clock::time_point{} + std::chrono::hours(1);
     CHECK(!hold.update(true, start));
     CHECK(hold.held());
-    CHECK(!hold.update(true, start + std::chrono::milliseconds(2999)));
-    CHECK_EQ(hold.heldFor(start + std::chrono::milliseconds(2999)).count(), 2);
-    CHECK(hold.update(true, start + std::chrono::seconds(3)));
-    CHECK(!hold.held());
-    CHECK(!hold.update(true, start + std::chrono::seconds(4)));
-    CHECK(!hold.update(false, start + std::chrono::seconds(8)));
+    CHECK(hold.progress(start + milliseconds(100)) == 0.0F);
+    CHECK(std::abs(hold.progress(start + milliseconds(500)) - 0.5F) < 0.01F);
+    CHECK(!hold.update(true, start + milliseconds(999)));
+    CHECK(hold.update(true, start + milliseconds(1000)));
+    // Still held from opening it: closing and opening again needs a new press.
     CHECK(!hold.update(true, start + std::chrono::seconds(9)));
-    CHECK_EQ(hold.heldFor(start + std::chrono::seconds(11)).count(), 2);
+    CHECK(hold.progress(start + std::chrono::seconds(9)) == 0.0F);
+    CHECK(!hold.update(false, start + std::chrono::seconds(10)));
+    CHECK(!hold.update(true, start + std::chrono::seconds(11)));
+    CHECK(hold.update(true, start + std::chrono::seconds(12)));
+}
+
+TEST(menu_hold_is_quicker_with_three_fingers)
+{
+    using std::chrono::milliseconds;
+    MenuHold hold;
+    const auto start = MenuHold::Clock::time_point{} + std::chrono::hours(1);
+    CHECK(!hold.update(true, start, MenuHold::touchTime));
+    CHECK(!hold.update(true, start + milliseconds(300), MenuHold::touchTime));
+    CHECK(hold.update(true, start + milliseconds(360), MenuHold::touchTime));
+}
+
+TEST(menu_key_sends_a_press_but_never_a_hold)
+{
+    using akira::play::MenuKey;
+    using std::chrono::milliseconds;
+    MenuKey key;
+    auto now = MenuKey::Clock::time_point{} + std::chrono::hours(1);
+    CHECK(!key.update(false, now));
+    CHECK(!key.update(true, now));
+    CHECK(!key.update(true, now += milliseconds(120)));
+    CHECK(key.update(false, now += milliseconds(8)));
+    CHECK(key.update(false, now + milliseconds(90)));
+    CHECK(!key.update(false, now += milliseconds(110)));
+    for (int step = 0; step < 200; ++step)
+        CHECK(!key.update(true, now += milliseconds(8)));
+    CHECK(!key.update(false, now += milliseconds(8)));
+    // Let go right after the menu closed: that press was for the menu.
+    key.forget();
+    CHECK(!key.update(true, now += milliseconds(8)));
+    CHECK(!key.update(false, now += milliseconds(8)));
+}
+
+TEST(release_first_keeps_the_menus_buttons_from_the_game)
+{
+    akira::play::ReleaseFirst gate;
+    CHECK(gate.filter(0b01) == 0b01);
+    gate.arm();
+    CHECK(gate.filter(0b01) == 0);
+    CHECK(gate.filter(0b11) == 0b10);
+    CHECK(gate.filter(0b10) == 0b10);
+    CHECK(gate.filter(0b11) == 0b11);
 }
 
 TEST(stream_recovery_login_pin)

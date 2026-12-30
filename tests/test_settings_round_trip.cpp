@@ -78,7 +78,7 @@ discovery_subnets = "192.168.1.0/24"
 custom_dns = "1.1.1.1, 9.9.9.9"
 companion_port = 9090
 upnp = true
-wireguard_at_launch = true
+wireguard_mode = "manual"
 
 [stream]
 auto_reconnect = false
@@ -514,7 +514,7 @@ TEST(settings_round_trip_reads_every_typed_value)
     CHECK_EQ(settings.dnsServers.size(), size_t{2});
     CHECK(!network.autoReconnect());
     CHECK_EQ(network.wakingWaitSeconds(), 90);
-    CHECK(network.tunnelAtLaunch());
+    CHECK(network.tunnelMode() == akira::network::TunnelMode::Manual);
     CHECK_EQ(network.companionPort(), 9090);
 
     const auto& developer = settings.developer;

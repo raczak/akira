@@ -217,7 +217,8 @@ void App::buildScreens()
         [this] {
             if (accountModel)
                 accountModel->welcome(false, accountModel->view().get().entries.empty());
-        });
+        },
+        [this] { tunnelControl->retry(); });
     BootTrace::stage("arisa pages");
     buildPages();
     parts = ShellScreen::Parts{
@@ -370,9 +371,21 @@ bool App::frame()
     if (trophyModel)
         trophyModel->tick(now);
     model.tick(now);
-    if (tunnelControl)
-        tunnelControl->tick(now, std::chrono::system_clock::now(), driver && driver->active());
+    followNetwork(now);
     return quitting || model.view().get().exitConfirmed || !appletMainLoop();
+}
+
+void App::followNetwork(std::chrono::steady_clock::time_point now)
+{
+    if (!tunnelControl)
+        return;
+    using Use = network::ui::TunnelControl::Use;
+    const std::string before = tunnelControl->localAddress();
+    tunnelControl->tick(now, std::chrono::system_clock::now(), driver ? driver->networkUse() : Use::Idle);
+    shelf.reached(tunnelControl->view().get().reach);
+    // The first address is already being looked at since the start.
+    if (tunnelControl->localAddress() != before && std::exchange(networkSeen, true))
+        checkSonyDns();
 }
 
 auto App::launchedAsApplication() -> bool

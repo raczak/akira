@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <span>
@@ -87,9 +88,11 @@ private:
     void offerPages();
     auto features() -> settings::DeviceFeatures;
     bool frame();
+    void followNetwork(std::chrono::steady_clock::time_point now);
     std::span<char*> arguments;
     bool firstFrameShown = false;
     bool quitting = false;
+    bool networkSeen = false;
 
     std::optional<::arisa::provider::CrashReporter> crashes;
     ::arisa::provider::horizon::HorizonThreadingProvider threading;

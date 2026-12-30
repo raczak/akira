@@ -88,6 +88,62 @@ auto ConsoleShelf::presenceOf(const Card& card) -> Presence
     return Presence::Unknown;
 }
 
+auto ConsoleShelf::gateOf(const Card& card, network::Reach reach) -> Gate
+{
+    if (!card.action || (*card.action != ConsoleEntry::Action::Connect && *card.action != ConsoleEntry::Action::Wake))
+        return Gate::Open;
+    if (reach == network::Reach::Offline)
+        return Gate::NoNetwork;
+    // The console itself answering is worth more than any guess about the way to it.
+    const Presence presence = presenceOf(card);
+    if (card.badge == ConsoleEntry::Badge::Remote || presence == Presence::Ready || presence == Presence::RestMode)
+        return Gate::Open;
+    switch (reach)
+    {
+        case network::Reach::Looking: return Gate::Looking;
+        case network::Reach::Opening: return Gate::Opening;
+        case network::Reach::Unreachable: return Gate::Unreachable;
+        case network::Reach::Offline:
+        case network::Reach::Unmanaged:
+        case network::Reach::Home:
+        case network::Reach::Away: break;
+    }
+    return Gate::Open;
+}
+
+auto ConsoleShelf::gateKey(Gate gate) -> const char*
+{
+    switch (gate)
+    {
+        case Gate::NoNetwork: return "akira/hosts/gate_no_network";
+        case Gate::Looking: return "akira/hosts/gate_looking";
+        case Gate::Opening: return "akira/hosts/gate_opening";
+        case Gate::Unreachable: return "akira/hosts/gate_unreachable";
+        case Gate::Open: break;
+    }
+    return nullptr;
+}
+
+void ConsoleShelf::open(std::vector<Card>& cards, network::Reach reach)
+{
+    for (Card& card : cards)
+    {
+        card.gate = gateOf(card, reach);
+        card.away = card.badge != ConsoleEntry::Badge::Remote && card.gate == Gate::Open
+            && (reach == network::Reach::Away || reach == network::Reach::Opening);
+    }
+}
+
+void ConsoleShelf::reached(network::Reach reach)
+{
+    if (state.get().reach == reach)
+        return;
+    state.update([reach](View& view) {
+        view.reach = reach;
+        open(view.cards, reach);
+    });
+}
+
 void ConsoleShelf::show(const ConsoleList& list)
 {
     std::vector<Card> cards;
@@ -109,6 +165,7 @@ void ConsoleShelf::show(const ConsoleList& list)
     }
     state.update([&](View& view) {
         view.cards = std::move(cards);
+        open(view.cards, view.reach);
         view.nearby = std::move(nearby);
         view.account = std::move(account);
         view.linkTargets = list.linkTargets();

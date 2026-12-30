@@ -22,6 +22,7 @@
 #include "consoles/ui/console_starter.hpp"
 #include "log/log.hpp"
 #include "log/log_tail.hpp"
+#include "network/ui/tunnel_control.hpp"
 #include "play/connect_flow.hpp"
 #include "play/connection.hpp"
 #include "play/session_ending.hpp"
@@ -29,6 +30,7 @@
 #include "play/ui/connecting_screen.hpp"
 #include "play/couch_table.hpp"
 #include "play/menu_hold.hpp"
+#include "play/ui/menu_hold_hint.hpp"
 #include "play/diagnostics_report.hpp"
 #include "play/stream_controls.hpp"
 #include "play/ui/couch.hpp"
@@ -44,10 +46,6 @@ class Host;
 
 namespace akira::app {
 class Notifier;
-}
-
-namespace akira::network::ui {
-class TunnelControl;
 }
 
 namespace akira::app::arisa {
@@ -81,7 +79,8 @@ public:
     bool prepared(const consoles::Host& target) const override;
     void tick();
     void padArrived(play::PadId pad);
-    auto active() const -> bool { return connection != nullptr; }
+    /// What the network is needed for right now.
+    auto networkUse() const -> network::ui::TunnelControl::Use;
 
     void cancel() override;
     void reconnect() override;
@@ -143,6 +142,7 @@ private:
     void enterVideo();
     void followStage();
     void followMenu();
+    void showHold(float progress);
     void openDock(std::optional<play::StreamControls::Control> opening = std::nullopt);
     void closeDock();
     void focusChanged(bool focused);
@@ -171,6 +171,9 @@ private:
     StreamHud hud;
     play::StreamControls controls;
     play::MenuHold menuHold;
+    play::ui::MenuHoldHint::Progress holdProgress;
+    std::optional<::arisa::runtime::OverlayHandle> holdHint;
+    std::optional<::arisa::provider::DimmingInhibit> screenKeptOn;
     play::ConnectFlow flow;
     std::shared_ptr<play::Connection> connection;
     std::optional<BackgroundWork::Pause> backgroundPause;

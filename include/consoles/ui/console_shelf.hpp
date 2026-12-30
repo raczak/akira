@@ -10,12 +10,15 @@
 #include "accounts/pairing_account.hpp"
 #include "consoles/console_entry.hpp"
 #include "consoles/console_list.hpp"
+#include "network/reach.hpp"
 
 namespace akira::consoles::ui {
 
 class ConsoleShelf {
 public:
     enum class Presence { Unknown, Ready, RestMode, NotNearby };
+    /// What keeps a console from being played right now, as far as the network goes.
+    enum class Gate { Open, NoNetwork, Looking, Opening, Unreachable };
 
     struct Card {
         std::string catalogName;
@@ -30,6 +33,9 @@ public:
         std::string target;
         ConsoleEntry::Route route = ConsoleEntry::Route::Home;
         std::vector<ConsoleEntry::Route> routes;
+        Gate gate = Gate::Open;
+        /// Reached through the tunnel, from away.
+        bool away = false;
 
         friend bool operator==(const Card&, const Card&) = default;
     };
@@ -133,6 +139,7 @@ public:
         std::optional<Prompt> prompt;
         std::optional<Registering> registering;
         std::map<std::string, ConsoleEntry::Route> chosen;
+        network::Reach reach = network::Reach::Unmanaged;
 
         friend bool operator==(const View&, const View&) = default;
     };
@@ -156,10 +163,16 @@ public:
     void edit(std::optional<Editing> editing);
     void registering(std::optional<Registering> progress);
 
+    void reached(network::Reach reach);
+
     static auto presenceOf(const Card& card) -> Presence;
+    static auto gateOf(const Card& card, network::Reach reach) -> Gate;
+    /// What to tell a player about a closed gate; null when it is open.
+    static auto gateKey(Gate gate) -> const char*;
 
 private:
     static auto cardFor(const ConsoleEntry& entry, std::optional<ConsoleEntry::Route> chosen) -> Card;
+    static void open(std::vector<Card>& cards, network::Reach reach);
     static auto onGrid(const ConsoleEntry& entry) -> bool;
     static auto nearbyFor(const ConsoleEntry& entry) -> std::optional<Nearby>;
     static auto accountFor(const ConsoleEntry& entry) -> std::optional<AccountConsole>;

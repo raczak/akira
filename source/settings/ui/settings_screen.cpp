@@ -167,10 +167,9 @@ auto SettingsScreen::content(Page shown) const -> composition::Element
         case Page::Controls: return ControlsSection(model, help, *strings);
         case Page::Updates: return UpdatesSection(model, help, *strings);
         case Page::Network:
-            return structure::Form(network::ui::NetworkSection(model, help, *strings),
-                network::ui::HolepunchSection(model, help, *strings),
-                network::ui::NatSection(*parts.nat, help, *strings),
-                network::ui::TunnelSection(*parts.tunnel, *strings))
+            return structure::Form(network::ui::TunnelSection(*parts.tunnel, *strings),
+                network::ui::NetworkSection(model, help, *strings), network::ui::HolepunchSection(model, help, *strings),
+                network::ui::NatSection(*parts.nat, help, *strings))
                 .on_appear([tunnel = parts.tunnel] { tunnel->refresh(); });
         case Page::Debug: return DebugSection(model, help, *strings);
         case Page::Config: return ConfigPage(model, *strings);

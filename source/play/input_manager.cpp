@@ -130,7 +130,7 @@ void InputManager::applyNativeButtons(akira::platform::Pad& pad, libchiaking::co
 auto InputManager::applyMappedButtons(akira::platform::Pad& pad, libchiaking::controllers::ControllerState& state) const
     -> u64
 {
-    const u64 buttons = pad.heldButtons() & ~m_swallowed;
+    const u64 buttons = (pad.heldButtons() & ~m_swallowed) | m_added;
     const std::shared_ptr<const play::ButtonMapping> mapping = m_controllers.buttonMapping();
     const u64 consumedButtons = consumedByCombos(*mapping, buttons) | consumedBySwipes(*mapping);
 
@@ -153,6 +153,23 @@ auto InputManager::consumedByCombos(const ButtonMapping& mapping, u64 buttons) c
         }
     }
     return consumedButtons;
+}
+
+auto InputManager::menuOpensConsoleMenu() const -> bool
+{
+    const std::shared_ptr<const play::ButtonMapping> mapping = m_controllers.buttonMapping();
+    const auto found = mapping->find(RemapTarget::Ps);
+    return found != mapping->end() && found->second == std::vector<uint64_t>{ HidNpadButton_Minus };
+}
+
+auto InputManager::menuCombo(const akira::platform::Pad& pad) const -> bool
+{
+    const std::shared_ptr<const play::ButtonMapping> mapping = m_controllers.buttonMapping();
+    return std::ranges::any_of(*mapping, [this, &pad](const auto& entry) {
+        const auto& [target, combo] = entry;
+        return combo.size() > 1 && m_controllers.isButtonEnabled(target)
+            && std::ranges::contains(combo, static_cast<uint64_t>(HidNpadButton_Minus)) && comboHeld(combo, pad.heldButtons());
+    });
 }
 
 auto InputManager::consumedBySwipes(const ButtonMapping& mapping) const -> u64
@@ -254,17 +271,34 @@ void InputManager::update(libchiaking::controllers::ControllerInput& input)
 
     pad->poll();
     flushRumble(*pad);
-    m_menu_held.store(pad->menuHeld(), std::memory_order_release);
+    const bool menu = pad->menuHeld() && !menuCombo(*pad);
+    m_menu_held.store(menu, std::memory_order_release);
 
     m_chord.update(m_screenshot_chord.load(std::memory_order_acquire) ? pad->heldButtons() : 0);
     m_swallowed = m_chord.swallowing() ? play::ScreenshotChord::stick : 0;
+    m_added = 0;
+    if (pad->usesButtonMapping())
+    {
+        if (m_controllers.isButtonEnabled(RemapTarget::Ps) && menuOpensConsoleMenu() && !menuCombo(*pad))
+        {
+            m_swallowed |= HidNpadButton_Minus;
+            if (m_menu_key.update(menu, now))
+                m_added = HidNpadButton_Minus;
+        }
+        const u64 held = pad->heldButtons();
+        m_swallowed |= held & ~m_release_first.filter(held);
+    }
     applyPadInput(*pad, input.state());
+    if (!pad->usesButtonMapping())
+        input.state().buttons = static_cast<std::uint32_t>(m_release_native_first.filter(input.state().buttons));
     m_swallowed = 0;
+    m_added = 0;
 
     u64 buttons = pad->usesButtonMapping() ? pad->heldButtons() : 0;
 
     if (!pad->readTouchpad(input))
         m_touch.update(input, *pad, buttons, now);
+    m_menu_touched.store(m_touch.menuAsked(), std::memory_order_release);
 
     if (m_motion_cadence.due(now))
         readSixAxis(input.state());
@@ -278,6 +312,9 @@ void InputManager::forgetTouches()
 {
     std::lock_guard<std::mutex> lock(m_state_mutex);
     m_touch.forget();
+    m_menu_key.forget();
+    m_release_first.arm();
+    m_release_native_first.arm();
 }
 
 bool InputManager::readSixAxis(libchiaking::controllers::ControllerState& state)

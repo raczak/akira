@@ -120,6 +120,7 @@ ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/consoles/ui/registration_progress.cpp \
                       $(CURDIR)/source/play/ui/connecting_screen.cpp \
                       $(CURDIR)/source/play/ui/stream_dock.cpp \
+                      $(CURDIR)/source/play/ui/menu_hold_hint.cpp \
                       $(CURDIR)/source/play/ui/stats_board.cpp \
                       $(CURDIR)/source/play/ui/diagnostics_overlay.cpp \
                       $(CURDIR)/source/play/ui/mapping.cpp \
@@ -249,6 +250,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/settings/release_notes.cpp \
                 $(CURDIR)/source/play/controller_settings.cpp \
                 $(CURDIR)/source/network/network_settings.cpp \
+                $(CURDIR)/source/network/home_probe.cpp \
                 $(CURDIR)/source/network/custom_dns.cpp \
                 $(CURDIR)/source/network/sony_gate.cpp \
                 $(CURDIR)/source/network/resolver_hook.cpp \

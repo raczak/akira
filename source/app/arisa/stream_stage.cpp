@@ -108,6 +108,17 @@ auto StreamStage::overlays() -> runtime::Overlays&
     return target().overlays();
 }
 
+auto StreamStage::keepScreenOn() -> std::optional<provider::DimmingInhibit>
+{
+    auto held = providers.system_info().inhibit_dimming();
+    if (!held)
+    {
+        log::warning("[STAGE] the screen may dim during the game: {}", held.error().explanation());
+        return std::nullopt;
+    }
+    return std::move(*held);
+}
+
 auto StreamStage::blockInput() -> runtime::InputBlock
 {
     if (embedded())

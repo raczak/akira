@@ -33,6 +33,8 @@ void TouchTracker::forget()
     for (SyntheticSwipe& swipe : m_swipes)
         swipe.touchId.reset();
     m_click.reset();
+    m_menu_asked = false;
+    m_wait_for_lift = true;
 }
 
 auto TouchTracker::startTouch(libchiaking::controllers::ControllerInput& input, uint16_t x, uint16_t y) noexcept
@@ -82,6 +84,10 @@ void TouchTracker::readTouchScreen(libchiaking::controllers::ControllerInput& in
         return;
     }
 
+    m_menu_asked = screen.count >= menuFingers;
+    m_wait_for_lift = screen.count > 0 && (m_wait_for_lift || m_menu_asked);
+    if (m_wait_for_lift)
+        screen.count = 0;
     focusOneFinger(screen);
     logTouchTransition(screen);
     liftMissingFingers(input, screen);

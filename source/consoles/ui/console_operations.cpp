@@ -30,13 +30,14 @@
 namespace akira::consoles::ui {
 
 ConsoleOperations::ConsoleOperations(app::Services& services, ConsoleShelf& shelf, RecentShelf& recent,
-    app::Notifier& notifier, ConsoleStarter& starter, SetUp setUp)
+    app::Notifier& notifier, ConsoleStarter& starter, SetUp setUp, Retry retry)
     : services(services)
     , shelf(shelf)
     , recent(recent)
     , notifier(notifier)
     , starter(starter)
     , setUp(std::move(setUp))
+    , retry(std::move(retry))
     , titles(services, recent, starter, [this](Host& target) { play(target); })
 {
 }
@@ -111,7 +112,24 @@ void ConsoleOperations::refresh()
 
 void ConsoleOperations::launchTitle(const std::string& catalogName, const std::string& titleId)
 {
-    titles.launch(catalogName, titleId);
+    if (!held(catalogName))
+        titles.launch(catalogName, titleId);
+}
+
+auto ConsoleOperations::held(const std::string& catalogName) -> bool
+{
+    const std::vector<ConsoleShelf::Card>& cards = shelf.view().get().cards;
+    const auto card = std::ranges::find_if(cards, [&catalogName](const ConsoleShelf::Card& shown) {
+        return shown.catalogName == catalogName || shown.target == catalogName;
+    });
+    if (card == cards.end() || card->gate == ConsoleShelf::Gate::Open)
+        return false;
+    log::info("[CONSOLES] {} is not reachable yet, gate {}", catalogName, static_cast<int>(card->gate));
+    if (card->gate == ConsoleShelf::Gate::Unreachable && retry)
+        retry();
+    else
+        notifier.notify(services.strings.text(ConsoleShelf::gateKey(card->gate)));
+    return true;
 }
 
 void ConsoleOperations::streamEnded()
@@ -161,6 +179,8 @@ auto ConsoleOperations::identityMissing(const Host& target, bool registering) ->
 
 void ConsoleOperations::primary(const std::string& catalogName)
 {
+    if (held(catalogName))
+        return;
     Host* target = host(catalogName);
     if (!target)
         return;

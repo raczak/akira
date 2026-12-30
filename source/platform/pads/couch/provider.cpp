@@ -119,7 +119,7 @@ std::vector<platform::PadDescription> CouchPadProvider::scan()
             continue;
         }
 
-        desc.caps.battery = desc.kind == platform::PadPathKind::JoyCon;
+        desc.caps.battery = true;
         out.push_back(desc);
     }
 
@@ -212,6 +212,7 @@ void CouchPadProvider::selectNpad(HidNpadIdType npad)
 
         auto path = makePath(desc);
         m_bound_npad = npad;
+        m_presence.forget();
 
         log::info("InputManager: using {} on npad {}", path->label(), (int)npad);
         setPathLocked(std::move(path));
@@ -436,6 +437,40 @@ bool CouchPadProvider::isClaimableNpadLocked(HidNpadIdType npad) const
     return true;
 }
 
+std::optional<PadPresence::Npad> CouchPadProvider::bound() const
+{
+    if (m_bound_npad == kNoNpad)
+        return std::nullopt;
+    return static_cast<PadPresence::Npad>(m_bound_npad);
+}
+
+void CouchPadProvider::followPrimary(const PadPresence::Seen& seen, timing::TimePoint now)
+{
+    switch (m_presence.follow(seen, bound(), now))
+    {
+        case PadPresence::Step::Keep:
+            return;
+        case PadPresence::Step::FallBack:
+            log::info("InputManager: npad {} is gone; any controller will do until it returns", (int)m_bound_npad);
+            m_bound_npad = kNoNpad;
+            setPathLocked(defaultPath());
+            return;
+        case PadPresence::Step::Rebind:
+            break;
+    }
+    const auto wanted = static_cast<HidNpadIdType>(*m_presence.lost());
+    for (const platform::PadDescription& desc : scan())
+    {
+        if (desc.npad != wanted)
+            continue;
+        log::info("InputManager: npad {} is back", (int)wanted);
+        m_presence.forget();
+        m_bound_npad = wanted;
+        setPathLocked(makePath(desc));
+        return;
+    }
+}
+
 void CouchPadProvider::pollPadArrivals(Callbacks& callbacks)
 {
     const auto now = timing::Clock::now();
@@ -458,6 +493,14 @@ void CouchPadProvider::pollPadArrivals(Callbacks& callbacks)
         if (padIsConnected(&probe))
             mask |= 1UL << (uint32_t)npad;
     }
+
+    PadState attached{};
+    padInitializeWithMask(&attached, 1UL << (uint32_t)HidNpadIdType_Handheld);
+    padUpdate(&attached);
+    const PadPresence::Seen seen{ .mask = mask, .handheld = padIsConnected(&attached) };
+    const std::optional<PadPresence::Npad> chosen = bound();
+    const std::optional<PadPresence::Npad> away = m_presence.lost();
+    followPrimary(seen, now);
 
     const uint32_t previous = m_connected_mask;
     m_connected_mask = mask;
@@ -486,6 +529,13 @@ void CouchPadProvider::pollPadArrivals(Callbacks& callbacks)
             continue;
         if (m_couch_roster.contains(npad))
             continue;
+        if (away == static_cast<PadPresence::Npad>(npad)
+            || !m_presence.stranger(static_cast<PadPresence::Npad>(npad), seen, chosen))
+        {
+            log::info("Couch: npad {} is the player's own controller", (int)npad);
+            m_announced_mask |= bit;
+            continue;
+        }
 
         m_announced_mask |= bit;
         m_arrival_pending = true;

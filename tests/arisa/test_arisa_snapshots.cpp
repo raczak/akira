@@ -36,6 +36,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -87,6 +88,7 @@
 #include "play/ui/stream_commands.hpp"
 #include "play/ui/stats_board.hpp"
 #include "play/ui/diagnostics_overlay.hpp"
+#include "play/ui/menu_hold_hint.hpp"
 #include "play/ui/stream_dock.hpp"
 #include "play/stats_hud_placement.hpp"
 #include "play/stats_readout.hpp"
@@ -147,9 +149,11 @@ public:
     void cancel() override {}
     void reconnect() override {}
     void restart() override {}
-    void resume() override {}
-    void leave(bool) override {}
+    void resume() override { ++resumes; }
+    void leave(bool rest) override { rests.push_back(rest); }
     void goHome() override { ++homes; }
+    int resumes = 0;
+    std::vector<bool> rests;
     void resetMotion() override {}
     void tuneColour(akira::play::ColourAdjustments chosen) override { colour = chosen; }
     void tuneVolume(akira::play::Volume chosen) override { volume = chosen; }
@@ -298,17 +302,25 @@ public:
 class QuietTunnel final : public akira::network::Tunnel {
 public:
     auto configured() const -> bool override { return true; }
-    auto connected() const -> bool override { return true; }
-    auto opensAtLaunch() const -> bool override { return atLaunch; }
-    void setOpensAtLaunch(bool enabled) override { atLaunch = enabled; }
+    auto connected() const -> bool override { return open; }
+    auto mode() const -> akira::network::TunnelMode override { return chosen; }
+    void setMode(akira::network::TunnelMode mode) override { chosen = mode; }
+    auto localAddress() const -> std::string override { return local; }
+    auto homeLook() const -> HomeLook override
+    {
+        return [home = home](const std::atomic<bool>&) { return home; };
+    }
     auto address() const -> std::string override { return "10.8.0.6"; }
     auto lastError() const -> std::string override { return {}; }
-    auto connect() -> bool override { return true; }
-    void disconnect() override {}
+    auto connect() -> bool override { return open = reachable; }
+    void disconnect() override { open = false; }
     void restartSearch() override {}
 
-private:
-    bool atLaunch = false;
+    bool open = true;
+    bool reachable = true;
+    bool home = false;
+    std::string local = "192.168.1.50";
+    akira::network::TunnelMode chosen = akira::network::TunnelMode::Manual;
 };
 
 class QuietNotifier final : public akira::app::Notifier {
@@ -430,6 +442,8 @@ public:
     }
 
     auto tunnelStatus() const { return tunnelControl.view().get(); }
+    auto tunnelKeeper() -> akira::network::ui::TunnelControl& { return tunnelControl; }
+    auto link() -> QuietTunnel& { return tunnel; }
 
     auto localBitrate() const -> int { return picture.profile(akira::play::StreamProfile::Local).bitrate(); }
 
@@ -685,6 +699,7 @@ public:
                     .console = "Living room",
                     .controls = { Control::Power, Control::Stats, Control::Pad, Control::Motion },
                     .sleepOffered = true,
+                    .homeOffered = true,
                     .diagnostics = {},
                     .opening = Control::Power,
                 },
@@ -706,6 +721,14 @@ public:
         providers.input().push(up);
         return settle(12);
     }
+
+    auto touchAt(float x, float y) -> bool
+    {
+        const provider::PixelPoint point = pixel(composition::Point{ .x = x, .y = y });
+        return touch(point, provider::TouchPhase::began, 4) && touch(point, provider::TouchPhase::ended, 12);
+    }
+
+    auto catalog() const -> const akira::app::Strings& { return *strings; }
 
     auto tap(std::string_view key) -> bool
     {
@@ -1571,19 +1594,19 @@ TEST(arisa_shot_stream_dock_stream_panel)
     constexpr std::size_t colourTabs = AKIRA_PLATFORM_OUNCE ? 1 : 0;
     Shots shots;
     REQUIRE(shots.start(shots.streamDock()));
-    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 0)));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
     CHECK(shots.shows("stream-dock.restart"));
     CHECK(shots.write("stream_dock_stream"));
     if constexpr (AKIRA_PLATFORM_OUNCE)
     {
-        REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
+        REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 2)));
         CHECK(shots.shows("stream-dock.akira/stream_menu/colour_gamma"));
         CHECK(shots.write("stream_dock_colour"));
     }
-    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1 + colourTabs)));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 2 + colourTabs)));
     CHECK(shots.shows("stream-dock.volume"));
     CHECK(shots.write("stream_dock_sound"));
-    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 4 + colourTabs)));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 0)));
     CHECK(shots.shows("stream-dock.disconnect"));
     CHECK(shots.shows("stream-dock.home"));
     CHECK(shots.write("stream_dock_session_home"));
@@ -1597,7 +1620,7 @@ TEST(arisa_stream_dock_colour_and_volume_apply_live_and_persist)
     REQUIRE(shots.start(shots.streamDock()));
     if constexpr (AKIRA_PLATFORM_OUNCE)
     {
-        REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
+        REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 2)));
         CHECK(shots.shows("stream-dock.colour-reset"));
         shots.pictureOptions().setColour(akira::play::ColourAdjustments(0.1, 1.2, 0.8, 1.4));
         REQUIRE(shots.settle());
@@ -1615,16 +1638,85 @@ TEST(arisa_shot_stream_dock)
 {
     Shots shots;
     REQUIRE(shots.start(shots.dock()));
-    CHECK(shots.write("stream_dock_stats"));
+    CHECK(shots.write("stream_dock_session"));
     REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
+    CHECK(shots.write("stream_dock_stats"));
+    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 2)));
     CHECK(shots.write("stream_dock_controls"));
     REQUIRE(shots.press("stream-dock.mapping-open"));
     CHECK(shots.heightOf("stream-dock.mapping") <= 556.0F);
     CHECK(shots.shows("stream-dock.mapping-back"));
     CHECK(shots.write("stream_dock_mapping"));
     REQUIRE(shots.press("stream-dock.mapping-back"));
-    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 2)));
-    CHECK(shots.write("stream_dock_session"));
+    CHECK(shots.shows("stream-dock.panel"));
+}
+
+TEST(arisa_menu_opens_on_keep_playing_and_the_pad_reaches_every_choice)
+{
+    Shots shots;
+    REQUIRE(shots.start(Shots::video()));
+    shots.streamWithDock();
+    REQUIRE(shots.settle());
+    CHECK(shots.focusedWithin("stream-dock.continue"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK_EQ(shots.streamControls().resumes, 1);
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::b }));
+    CHECK_EQ(shots.streamControls().resumes, 2);
+    std::set<std::string> reached;
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    for (int step = 0; step < 4; ++step)
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_left }));
+    for (int step = 0; step < 4; ++step)
+    {
+        for (const char* key : { "stream-dock.home", "stream-dock.sleep", "stream-dock.disconnect" })
+            if (shots.focusedWithin(key))
+                reached.insert(key);
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_right }));
+    }
+    CHECK_EQ(reached.size(), std::size_t{ 3 });
+    CHECK(shots.focusedWithin("stream-dock.disconnect"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_left }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK(shots.streamControls().rests == std::vector<bool>({ false, true }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_left }));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK_EQ(shots.streamControls().homes, 1);
+}
+
+TEST(arisa_menu_shoulders_turn_the_tabs_and_a_touch_outside_resumes)
+{
+    Shots shots;
+    REQUIRE(shots.start(Shots::video()));
+    shots.streamWithDock();
+    REQUIRE(shots.settle());
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::r }));
+    CHECK(shots.shows("stream-dock.akira/diagnostics/level"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::l }));
+    CHECK(shots.shows("stream-dock.continue"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::l }));
+    CHECK(shots.shows("stream-dock.mapping-open"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::r }));
+    CHECK(shots.shows("stream-dock.continue"));
+    // A touch on the panel itself, between two controls, is not a way out.
+    const std::optional<composition::Rect> panel = shots.areaOf("stream-dock.panel");
+    REQUIRE(panel.has_value());
+    REQUIRE(shots.touchAt(panel->x + 8.0F, panel->y + 8.0F));
+    CHECK_EQ(shots.streamControls().resumes, 0);
+    REQUIRE(shots.touchAt(40.0F, 40.0F));
+    CHECK_EQ(shots.streamControls().resumes, 1);
+    for (const char* key : { "stream-dock.continue", "stream-dock.home", "stream-dock.sleep", "stream-dock.disconnect" })
+        CHECK(shots.heightOf(key) >= 60.0F);
+}
+
+TEST(arisa_shot_menu_hold_hint)
+{
+    Shots shots;
+    akira::play::ui::MenuHoldHint::Progress progress;
+    progress.set(0.3F);
+    REQUIRE(shots.start(shots.overVideo(akira::play::ui::MenuHoldHint(progress, shots.catalog()))));
+    CHECK(shots.shows("menu-hold.progress"));
+    CHECK(shots.write("menu_hold_hint"));
 }
 
 TEST(arisa_shot_theme_packs)
@@ -1689,7 +1781,10 @@ TEST(arisa_stream_dock_focus_moves_with_the_dock_buttons)
     REQUIRE(shots.start(Shots::video()));
     shots.streamWithDock();
     REQUIRE(shots.settle());
-    CHECK(shots.focusedWithin("stream-dock.tabs"));
+    CHECK(shots.focusedWithin("stream-dock.continue"));
+    for (int step = 0; step < 4 && !shots.focusedWithin("stream-dock.tabs"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
+    REQUIRE(shots.focusedWithin("stream-dock.tabs"));
     const std::optional<composition::NodeId> start = shots.focused();
     REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_right }));
     const std::optional<composition::NodeId> right = shots.focused();
@@ -1704,7 +1799,7 @@ TEST(arisa_stream_dock_focus_moves_with_the_dock_buttons)
     REQUIRE(shots.pad(provider::Buttons{}, provider::Stick{ .x = 0.0F, .y = -1.0F }));
     CHECK(shots.focusedWithin("stream-dock.tabs"));
     CHECK(!shots.shows("stream-dock.akira/diagnostics/level"));
-    REQUIRE(shots.tap(structure::DockBar::key_of(structure::DockBar::tab_key, 0)));
+    REQUIRE(shots.tap(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
     CHECK(shots.shows("stream-dock.akira/diagnostics/level"));
 }
 
@@ -1981,9 +2076,10 @@ TEST(arisa_finger_changes_a_dock_choice_at_once)
     CHECK(fps() == akira::play::VideoFps::Fps30);
 }
 
-TEST(arisa_pad_reaches_the_tunnel_and_opens_it_at_launch)
+TEST(arisa_pad_reaches_the_tunnel_and_hands_it_over)
 {
     using provider::Button;
+    using akira::network::TunnelMode;
     Shots shots;
     shots.model.ready();
     shots.showHouse();
@@ -1991,16 +2087,49 @@ TEST(arisa_pad_reaches_the_tunnel_and_opens_it_at_launch)
     REQUIRE(shots.start(shots.shell()));
     REQUIRE(shots.settingsTab(5));
     REQUIRE(shots.pad(provider::Buttons{ Button::dpad_right }));
-    for (int step = 0; step < 30 && !shots.focusedWithin("tunnel.disconnect"); ++step)
+    for (int step = 0; step < 30 && !shots.focusedWithin("tunnel.mode"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ Button::dpad_up }));
+    REQUIRE(shots.focusedWithin("tunnel.mode"));
+    REQUIRE(shots.tunnelStatus().mode == TunnelMode::Manual);
+    for (int step = 0; step < 4 && !shots.focusedWithin("tunnel.disconnect"); ++step)
         REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
     CHECK(shots.focusedWithin("tunnel.disconnect"));
-    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_down }));
-    REQUIRE(shots.focusedWithin("tunnel.at-launch"));
-    CHECK(!shots.tunnelStatus().atLaunch);
+    CHECK(shots.write("settings_network_tunnel_manual"));
+    for (int step = 0; step < 4 && !shots.focusedWithin("tunnel.mode"); ++step)
+        REQUIRE(shots.pad(provider::Buttons{ Button::dpad_up }));
+    // Passing by must not change it: A first, then left, then A.
     REQUIRE(shots.pad(provider::Buttons{ Button::a }));
-    CHECK(shots.tunnelStatus().atLaunch);
+    REQUIRE(shots.pad(provider::Buttons{ Button::dpad_left }));
+    REQUIRE(shots.pad(provider::Buttons{ Button::a }));
+    CHECK(shots.tunnelStatus().mode == TunnelMode::Automatic);
+    CHECK(shots.shows("tunnel.check"));
+    CHECK(shots.focusedWithin("tunnel.mode"));
     REQUIRE(shots.settle(60));
     CHECK(shots.write("settings_network_tunnel"));
+}
+
+TEST(arisa_shot_console_waits_for_the_network)
+{
+    using akira::network::Reach;
+    const std::pair<Reach, const char*> states[] = { { Reach::Offline, "offline" }, { Reach::Looking, "looking" },
+        { Reach::Opening, "opening" }, { Reach::Unreachable, "unreachable" }, { Reach::Away, "away" } };
+    for (const auto& [reach, name] : states)
+    {
+        Shots shots;
+        shots.model.ready();
+        akira::consoles::ConsoleFacts lost = Shots::facts("Living room", true, true, false);
+        lost.presence = libchiaking::consoles::Presence::not_nearby;
+        lost.discovered = false;
+        shots.showConsoles({ lost });
+        REQUIRE(shots.start(shots.shell()));
+        REQUIRE(shots.focusedWithin("Living room.primary"));
+        shots.shelf.reached(reach);
+        REQUIRE(shots.settle());
+        // The pad stays on the button, which only has to be pressed once it is ready.
+        CHECK(shots.focusedWithin("Living room.primary"));
+        CHECK(shots.cutOff().empty());
+        CHECK(shots.write(std::string("console_network_") + name));
+    }
 }
 
 TEST(arisa_finger_moves_a_slider_at_once)
