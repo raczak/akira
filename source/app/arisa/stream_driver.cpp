@@ -146,6 +146,7 @@ void StreamDriver::start(consoles::Host& target)
     if (connection || picker || fileLogQuestion || tunnelWait)
         return;
     tunnelRestartsLeft = tunnelRestarts;
+    timeline.start("getting ready");
     discoveryHold.emplace(services.discoveryGate);
     if (services.developer.slowsTheStream())
     {
@@ -434,6 +435,7 @@ auto StreamDriver::waitsForTunnel(consoles::Host& target, libchiaking::play::Con
     log::info("[ARISA] waiting for the WireGuard tunnel before connecting to {}", target.getHostName());
     lastConsole = target.getHostName();
     tunnelWait = TunnelWait{ .target = &target, .handover = handover, .since = Clock::now() };
+    timeline.enter("waiting for the VPN");
     model.connecting(target.getHostName());
     followTunnel();
     return true;
@@ -578,6 +580,7 @@ void StreamDriver::enterVideo()
     if (!dock)
         hud.show();
     healthAt = Clock::now() + healthEvery;
+    log::info("[ARISA] from the press to the picture, {}", timeline.line());
     log::info("[ARISA] video owns the screen; akira presents and the overlay is embedded");
 }
 
@@ -955,6 +958,7 @@ void StreamDriver::onConnectProgress(const libchiaking::play::ConnectProgress& p
 {
     log::info("[ARISA] connecting, {}", play::ConnectWords::of(progress));
     flow.follow(progress);
+    timeline.follow(progress);
     if (const play::ConnectFlow::Notice notice = flow.notice(); std::exchange(loggedNotice, notice) != notice)
         log::info("[ARISA] the screen says: {}", play::ConnectWords::of(notice));
 }
@@ -1007,6 +1011,8 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
     const std::string failure = noWay ? *noWay : ending.explained(services.strings.text(failureKey));
     log::info("[ARISA] the session is over {}: {}; vpn {}", ending.duringConnect() ? "before it played" : "after it played",
         play::ConnectWords::of(outcome), network::ui::TunnelControl::describe(tunnel.view().get()));
+    if (ending.duringConnect())
+        log::info("[ARISA] no picture after {}", timeline.line());
     if (ending.verdict() == play::SessionEnding::Verdict::Reconnect)
     {
         log::info("[ARISA] the first login PIN was entered; reconnecting once");

@@ -2,6 +2,7 @@
 
 #include "play/connect_failure.hpp"
 #include "play/connect_flow.hpp"
+#include "play/connect_timeline.hpp"
 #include "play/connect_words.hpp"
 #include "play/session_hold.hpp"
 
@@ -129,6 +130,27 @@ TEST(session_hold_remembers_the_last_console_for_a_while)
     CHECK(hold.holds("PS5", now + seconds(60)));
     CHECK(!hold.holds("PS4", now + seconds(60)));
     CHECK(!hold.holds("PS5", now + SessionHold::patience));
+}
+
+TEST(connect_timeline_says_where_the_time_went)
+{
+    using libchiaking::play::ConnectProgress;
+    using std::chrono::milliseconds;
+    using akira::play::ConnectTimeline;
+    const auto press = ConnectTimeline::Clock::time_point{} + milliseconds(1000);
+    ConnectTimeline timeline;
+    timeline.start("getting ready", press);
+    timeline.follow(ConnectProgress{.step = ConnectStep::requesting_session}, press + milliseconds(200));
+    ConnectProgress waking{.step = ConnectStep::waking_console};
+    waking.wait = libchiaking::progress::Wait{libchiaking::progress::WaitReason::console_waking, std::chrono::seconds(2)};
+    timeline.follow(waking, press + milliseconds(300));
+    timeline.follow(waking, press + milliseconds(9000));
+    timeline.follow(ConnectProgress{.step = ConnectStep::requesting_session}, press + milliseconds(20300));
+    timeline.follow(ConnectProgress{.step = ConnectStep::starting_stream}, press + milliseconds(20700));
+    CHECK_EQ(timeline.line(press + milliseconds(21900)),
+             std::string("21.9 s: getting ready 0.2 s, requesting session 0.5 s, the console is waking 20.0 s, starting stream 1.2 s"));
+    timeline.start("getting ready", press);
+    CHECK_EQ(timeline.line(press), std::string("0.0 s: getting ready 0.0 s"));
 }
 
 TEST(connect_words_say_what_happened)

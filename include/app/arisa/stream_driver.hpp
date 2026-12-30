@@ -24,6 +24,7 @@
 #include "log/log_tail.hpp"
 #include "network/ui/tunnel_control.hpp"
 #include "play/connect_flow.hpp"
+#include "play/connect_timeline.hpp"
 #include "play/session_hold.hpp"
 #include "play/connection.hpp"
 #include "play/session_ending.hpp"
@@ -188,6 +189,7 @@ private:
     play::SessionHold sessionHold;
     Clock::time_point healthAt{};
     bool loggedHold = false;
+    play::ConnectTimeline timeline;
     std::vector<play::CouchTable::Pad> loggedPads;
     Clock::time_point padsAt{};
     bool throughTunnel = false;
