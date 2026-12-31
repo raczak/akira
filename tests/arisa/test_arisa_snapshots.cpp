@@ -1603,7 +1603,7 @@ TEST(arisa_analysis_tells_how_far_it_is_over_the_game)
         Case{ "changing", { .phase = Phase::Changing, .left = std::chrono::seconds(5), .choice = chosen } },
         Case{ "applying", { .phase = Phase::Applying, .left = std::chrono::seconds(5), .choice = chosen } },
         Case{ "outcome", { .phase = Phase::Outcome, .choice = chosen } } };
-    for (const char* language : { "fr", "en", "pt", "zh-Hans", "zh-Hant" })
+    for (const char* language : { "fr", "en", "pt-BR", "zh-Hans", "zh-Hant" })
         for (const Case& each : cases)
         {
             Shots over;
@@ -1832,6 +1832,22 @@ TEST(arisa_shot_consoles_empty)
     shots.showConsoles({});
     REQUIRE(shots.start(shots.shell()));
     CHECK(shots.write("consoles_empty"));
+}
+
+TEST(arisa_first_visit_says_what_was_taken_over)
+{
+    for (const std::string language : { "fr", "en", "pt-BR", "zh-Hans", "zh-Hant" })
+        for (const char* const key : { "first_visit", "first_visit_failed" })
+        {
+            Shots shots;
+            shots.speak(language);
+            shots.model.ready();
+            shots.showHouse();
+            REQUIRE(shots.start(shots.shell()));
+            shots.notices.notify(shots.text().text(std::string("akira/app/") + key));
+            REQUIRE(shots.settle(40));
+            CHECK(shots.write(std::string(key) + "_" + language));
+        }
 }
 
 TEST(arisa_shot_toast)
