@@ -1,4 +1,4 @@
-set(AKIRA_VERSION_NX "1.2.4")
+set(AKIRA_VERSION_NX "1.2.5")
 set(AKIRA_VERSION_OUNCE "1.2.0")
 
 if (PLATFORM_SWITCH2)
@@ -62,7 +62,7 @@ if (NOT BUILD_METADATA STREQUAL "")
     set(APP_VERSION "${APP_VERSION}+${BUILD_METADATA}")
 endif()
 
-set(APP_TITLE "Akira")
+set(APP_TITLE "Pakira")
 set(PROJECT_AUTHOR "xlanor, streetpea, kkwong, the chiaki-ng project")
 set(PACKAGE_NAME "io.github.akira")
 set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/img/icon.jpg)

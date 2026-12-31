@@ -35,7 +35,10 @@ namespace akira::platform::github
 
 namespace {
 
-constexpr const char* kDefaultInstallPath = "sdmc:/switch/akira/akira.nro";
+constexpr std::string_view kAsset = "pakira.nro";
+constexpr const char* kDefaultInstallPath = "sdmc:/switch/pakira/pakira.nro";
+// Taken over from Akira with its settings, this may still name the application Pakira must never write over.
+constexpr std::string_view kAkiraFile = "/akira.nro";
 
 struct ProgressCtx {
     const UpdateManager::ProgressCallback* cb;
@@ -136,7 +139,7 @@ UpdateCheckResult UpdateManager::checkForUpdate(const std::string& channel) {
 
         const nlohmann::json assets = rel.value("assets", nlohmann::json::array());
         if (std::ranges::none_of(assets, [](const nlohmann::json& asset) {
-                return asset.value("name", std::string()) == "akira.nro";
+                return asset.value("name", std::string()) == kAsset;
             }))
             continue;
 
@@ -158,7 +161,7 @@ UpdateCheckResult UpdateManager::checkForUpdate(const std::string& channel) {
     nlohmann::json assets = best->value("assets", nlohmann::json::array());
     for (const auto& asset : assets) {
         std::string name = asset.value("name", std::string());
-        if (name == "akira.nro") {
+        if (name == kAsset) {
             result.nroUrl = asset.value("browser_download_url", std::string());
             result.size = asset.value("size", static_cast<int64_t>(0));
         } else if (name == "SHA256SUMS") {
@@ -188,7 +191,7 @@ std::string UpdateManager::resolveInstallPath() const {
     }
 
     std::string configured = appSettings.updateInstallPath();
-    if (!configured.empty())
+    if (!configured.empty() && !toLowerHex(configured).ends_with(kAkiraFile))
         return configured;
 
     return kDefaultInstallPath;
@@ -215,7 +218,7 @@ std::optional<std::string> UpdateManager::fetchExpectedSha256(const UpdateInfo& 
         std::string hash;
         std::string name;
         ls >> hash >> name;
-        if (name.find("akira.nro") != std::string::npos)
+        if (name.find(kAsset) != std::string::npos)
             return toLowerHex(hash);
     }
     return std::nullopt;

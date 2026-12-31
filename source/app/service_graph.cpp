@@ -45,8 +45,8 @@ bool ServiceGraph::fsr4k()
 
 void ServiceGraph::prepareProcess()
 {
-    BootTrace::install("akira", AKIRA_VERSION_STRING, "/switch/akira/logs");
-    if (std::freopen("sdmc:/switch/akira/logs/akira-stderr.txt", "w", stderr))
+    BootTrace::install("pakira", AKIRA_VERSION_STRING, "/switch/pakira/logs");
+    if (std::freopen("sdmc:/switch/pakira/logs/pakira-stderr.txt", "w", stderr))
         std::setvbuf(stderr, nullptr, _IONBF, 0);
     log::Log::process().setLevel(log::Level::info);
 }
@@ -62,10 +62,10 @@ void ServiceGraph::openLog()
             return;
         }
         log::AppLog::open(log::LogFiles::appLogPath());
-        log::info("[LOG] akira {} ({}), logs: {}", AKIRA_VERSION_STRING, AKIRA_VERSION_COMMIT, developer_.loggingInWords());
+        log::info("[LOG] pakira {} ({}), logs: {}", AKIRA_VERSION_STRING, AKIRA_VERSION_COMMIT, developer_.loggingInWords());
     });
     BootTrace::stage("log open");
-    log::info("akira {} starting", AKIRA_VERSION_STRING);
+    log::info("pakira {} starting", AKIRA_VERSION_STRING);
 }
 
 void ServiceGraph::startFfmpegLog()

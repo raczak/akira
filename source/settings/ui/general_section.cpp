@@ -233,7 +233,7 @@ auto GeneralSection::about(const SettingRows& rows) const -> composition::Elemen
             if (edit->tapVersion())
                 edit->parts().notifier.notify(unlocked);
         },
-              components::LabeledContent(rows.text("akira/settings/version"), std::string("Akira ") + app::version::string()))
+              components::LabeledContent(rows.text("akira/settings/version"), std::string("Pakira ") + app::version::string()))
                 .help(help->title("settings/version"), help->body("settings/version"))
                 .id(composition::ElementKey{ "settings/version" }));
 }

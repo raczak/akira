@@ -93,6 +93,7 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/network/custom_dns.cpp \
                       $(CURDIR)/source/network/dns_client.cpp \
                       $(CURDIR)/source/app/app_settings.cpp \
+                      $(CURDIR)/source/app/first_visit.cpp \
                       $(CURDIR)/source/play/combo_capture.cpp \
                       $(CURDIR)/source/play/button_board.cpp \
                       $(CURDIR)/source/play/pad_choice.cpp \
@@ -290,6 +291,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/consoles/console_settings.cpp \
                 $(CURDIR)/source/consoles/pairing_store.cpp \
                 $(CURDIR)/source/app/app_settings.cpp \
+                $(CURDIR)/source/app/first_visit.cpp \
                 $(CURDIR)/source/network/dns_client.cpp \
                 $(CURDIR)/source/art/shelf.cpp \
                 $(CURDIR)/source/art/store.cpp \
@@ -548,8 +550,8 @@ backup:
 	@mkdir -p "$(CURDIR)/backups"
 	@stamp=$$(date +%Y%m%d-%H%M%S); \
 	dest="$(CURDIR)/backups/akira-$(SWITCH_IP)-$$stamp.toml"; \
-	printf "$(GREEN)[*]$(NC) Pulling /switch/akira/akira.toml from $(SWITCH_IP):$(FTP_PORT)\n"; \
-	if curl -fsS "ftp://$(SWITCH_IP):$(FTP_PORT)/switch/akira/akira.toml" -o "$$dest"; then \
+	printf "$(GREEN)[*]$(NC) Pulling /switch/pakira/akira.toml from $(SWITCH_IP):$(FTP_PORT)\n"; \
+	if curl -fsS "ftp://$(SWITCH_IP):$(FTP_PORT)/switch/pakira/akira.toml" -o "$$dest"; then \
 		printf "$(GREEN)[*]$(NC) Saved $$dest\n"; \
 	else \
 		printf "$(RED)[x]$(NC) Backup failed - is sys-ftpd running on $(SWITCH_IP):$(FTP_PORT)?\n"; \

@@ -38,6 +38,7 @@
 #include "app/arisa/theme_packs.hpp"
 #include "app/arisa/window.hpp"
 #include "accounts/ui/account_model.hpp"
+#include "app/first_visit.hpp"
 #include "app/service_graph.hpp"
 #include "consoles/ui/console_operations.hpp"
 #include "consoles/ui/console_shelf.hpp"
@@ -69,9 +70,9 @@ public:
 private:
     static constexpr const char* helpDirectory = "romfs:/help";
     static constexpr const char* themeFolder = "romfs:/";
-    static constexpr const char* appearanceFolder = "sdmc:/switch/akira";
-    static constexpr std::string_view crashDirectory = "sdmc:/switch/akira/crashes";
-    static constexpr std::string_view crashApp = "akira-arisa";
+    static constexpr const char* appearanceFolder = "sdmc:/switch/pakira";
+    static constexpr std::string_view crashDirectory = "sdmc:/switch/pakira/crashes";
+    static constexpr std::string_view crashApp = "pakira";
 
     void installCrashReporter();
     static auto launchedAsApplication() -> bool;
@@ -115,6 +116,7 @@ private:
     std::optional<::arisa::runtime::Application> application;
     std::optional<StreamStage> stage;
     std::optional<Dispatcher> dispatcher;
+    FirstVisit::Outcome visit = FirstVisit::Outcome::Nothing;
     std::optional<ServiceGraph> graph;
     std::optional<settings::HelpCatalog> help;
     std::optional<settings::ui::PictureOptions> picture;

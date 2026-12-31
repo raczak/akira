@@ -1,7 +1,7 @@
 {
   "settings/enableFileLogging": {
     "title": "檔案日誌",
-    "body": "將日誌寫入 SD 卡上的 /switch/akira/logs。關閉後仍會保留日誌詳細程度設定。",
+    "body": "將日誌寫入 SD 卡上的 /switch/pakira/logs。關閉後仍會保留日誌詳細程度設定。",
     "image": ""
   },
   "settings/debugLwipLog": {

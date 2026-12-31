@@ -6,7 +6,7 @@
   },
   "settings/connectedControllers": {
     "title": "Controles conectados",
-    "body": "Abre as configurações de saída, barra de luz, háptica e vibração de cada controle. Ligue o controle antes para o Akira detectá-lo.",
+    "body": "Abre as configurações de saída, barra de luz, háptica e vibração de cada controle. Ligue o controle antes para o Pakira detectá-lo.",
     "image": ""
   },
   "settings/buttonMapping": {

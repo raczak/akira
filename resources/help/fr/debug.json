@@ -1,7 +1,7 @@
 {
   "settings/enableFileLogging": {
     "title": "Journal sur la carte SD",
-    "body": "Écrit dans /switch/akira/logs, dès l’activation. Il suffit pour comprendre la plupart des problèmes et ne ralentit pas la partie. Vos autres choix sont gardés si vous le coupez.",
+    "body": "Écrit dans /switch/pakira/logs, dès l’activation. Il suffit pour comprendre la plupart des problèmes et ne ralentit pas la partie. Vos autres choix sont gardés si vous le coupez.",
     "image": ""
   },
   "settings/debugPadLog": {

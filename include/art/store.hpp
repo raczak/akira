@@ -14,8 +14,8 @@ class Store {
 public:
     using Bytes = Shelf::Bytes;
 
-    static constexpr const char* artDirectory = "sdmc:/switch/akira/cache/art";
-    static constexpr const char* trophyDirectory = "sdmc:/switch/akira/cache/trophies/icons";
+    static constexpr const char* artDirectory = "sdmc:/switch/pakira/cache/art";
+    static constexpr const char* trophyDirectory = "sdmc:/switch/pakira/cache/trophies/icons";
 
     Store(std::filesystem::path art = artDirectory, std::filesystem::path trophies = trophyDirectory);
 

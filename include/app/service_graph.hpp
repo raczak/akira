@@ -86,7 +86,7 @@ public:
     auto developer() -> settings::DeveloperSettings& { return developer_; }
 
 private:
-    static constexpr const char* SettingsDirectory = "sdmc:/switch/akira";
+    static constexpr const char* SettingsDirectory = "sdmc:/switch/pakira";
 
     static bool fsr4k();
     std::function<void()> signInRenewed();

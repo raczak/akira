@@ -6,7 +6,7 @@ namespace akira::log {
 
 class LogFiles {
 public:
-    static constexpr const char* directory = "sdmc:/switch/akira/logs";
+    static constexpr const char* directory = "sdmc:/switch/pakira/logs";
 
     static std::string appLogPath();
     static std::string connectionLogPath(const std::string& connType);

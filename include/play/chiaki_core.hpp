@@ -34,7 +34,7 @@ class ChiakiCore {
 public:
     using Missing = libchiaking::ChiakiNg::Missing;
 
-    static constexpr const char* recordRoot = "sdmc:/switch/akira";
+    static constexpr const char* recordRoot = "sdmc:/switch/pakira";
 
     struct Settings {
         settings::SettingsStore& store;

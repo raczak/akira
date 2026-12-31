@@ -1,7 +1,7 @@
 name: Release a fork (Switch)
 
 # Publishes what the updater of a build made from a fork looks for: a release
-# with akira.nro and SHA256SUMS. The notes are the message of the tag.
+# with pakira.nro and SHA256SUMS. The notes are the message of the tag.
 on:
   push:
     tags:
@@ -91,12 +91,12 @@ jobs:
           git tag -l --format='%(contents:body)' "$TAG" > notes.md
           # What the container built belongs to root: publish from a folder of our own.
           mkdir release
-          cp build/arisa-nx/akira.nro release/
+          cp build/arisa-nx/akira.nro release/pakira.nro
           cd release
-          sha256sum akira.nro > SHA256SUMS
+          sha256sum pakira.nro > SHA256SUMS
           flags=()
           if [ "$CHANNEL" = "rc" ]; then
             flags+=(--prerelease)
           fi
-          gh release create "$TAG" akira.nro SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag \
+          gh release create "$TAG" pakira.nro SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$TAG" --notes-file ../notes.md "${flags[@]}"

@@ -80,7 +80,7 @@ void Updater::simulate(std::string server, std::function<void(UpdateCheck)> done
     info.version = "9.9.9";
     info.tag = "v9.9.9";
     info.notes = std::format("### Simulated release\n\n- Served from {}\n- Stands in for the GitHub release notes\n- Long enough to check the list layout\n\n### Fixes\n\n- Installing an update no longer fails with a file-exists error\n- The download shows its size while it runs", base);
-    info.nroUrl = base + "/akira.nro";
+    info.nroUrl = base + "/pakira.nro";
     info.sha256Url = base + "/SHA256SUMS";
     offered = info;
     done(UpdateCheck{ .outcome = UpdateCheck::Outcome::Available, .version = info.version, .notes = info.notes });

@@ -1,7 +1,7 @@
 {
-  "settings/language": { "title": "Language", "body": "Select the interface language. System follows the console setting. Restart Akira to apply a change.", "image": "" },
+  "settings/language": { "title": "Language", "body": "Select the interface language. System follows the console setting. Restart Pakira to apply a change.", "image": "" },
   "settings/connectionShowStages": { "title": "Connection progress", "body": "Show detailed connection stages instead of only the standard loading view while a session starts.", "image": "" },
-  "settings/theme": { "title": "Theme", "body": "Choose the interface color theme. Akira exits after a change; relaunch it to apply the new theme.", "image": "" },
+  "settings/theme": { "title": "Theme", "body": "Choose the interface color theme. Pakira exits after a change; relaunch it to apply the new theme.", "image": "" },
   "settings/version":  { "title": "App version", "body": "Current build. Tap seven times to unlock the Power User menu.", "image": "" },
 
   "settings/wakingWait":             { "title": "Console wake-up wait", "body": "How long to keep trying to connect after waking a console from rest mode. Raise it if your console takes a while to be ready.", "image": "" },

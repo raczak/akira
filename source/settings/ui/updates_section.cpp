@@ -46,7 +46,7 @@ auto UpdatesSection::body(composition::Context& context) const -> composition::E
     }
     std::vector<composition::Element> shown;
     shown.push_back(rows.value(rows.text("akira/settings/version"),
-        std::string("Akira ") + app::version::string() + " (" + app::version::channel() + ")"));
+        std::string("Pakira ") + app::version::string() + " (" + app::version::channel() + ")"));
     shown.push_back(rows.picker<std::string>(rows.text("akira/update/channel"), "settings/updateChannel", std::move(channels),
         [&app] { return app.updateChannel() == "rc" ? std::string("rc") : std::string("stable"); },
         [&app](std::string chosen) { app.setUpdateChannel(chosen); }));

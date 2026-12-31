@@ -1,3 +1,15 @@
+<h1 align="center">Pakira</h1>
+
+<p align="center"><img src="resources/img/icon.jpg" width="128" alt="Pakira"></p>
+
+Pakira is a personal version of [Akira](https://github.com/chiaki-ng/akira) for the Nintendo Switch 1, by its own name so that both can be installed side by side. It is not made or supported by the Akira team.
+
+- Install: copy `pakira.nro` from the [latest release](https://github.com/raczak/akira/releases/latest) to `/switch/pakira/` on the SD card.
+- The first start takes a copy of the consoles, accounts, VPN and settings found in `/switch/akira`. That folder is only read, and nothing is shared afterwards.
+- To take them over again, delete `akira.toml` and `wg0.conf` in `/switch/pakira` and start Pakira.
+
+What follows is the original description of Akira.
+
 <h1 align="center">Akira</h1>
 
 <p align="center">

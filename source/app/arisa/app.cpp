@@ -45,6 +45,7 @@ App::App(std::span<char*> arguments)
     , threading(ThreadPlan::policy())
 {
     ServiceGraph::prepareProcess();
+    visit = FirstVisit::bring();
     installCrashReporter();
     threading.adopt_current_thread(provider::ThreadRole::ui);
 }
@@ -369,6 +370,10 @@ bool App::frame()
         firstFrameShown = true;
         BootTrace::stage("arisa first frame");
         consoleOperations->follow();
+        if (visit == FirstVisit::Outcome::Brought)
+            notices.notify(strings->text("akira/app/first_visit"));
+        else if (visit == FirstVisit::Outcome::Failed)
+            notices.notify(strings->text("akira/app/first_visit_failed"));
         if (settingsModel && settingsModel->features().selfUpdate)
             upkeep->checkOnLaunch(notices);
     }

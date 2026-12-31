@@ -1,7 +1,7 @@
 {
   "settings/language": {
     "title": "Idioma",
-    "body": "Escolha o idioma da interface. Sistema segue a configuração do console. Reinicie o Akira para aplicar a mudança.",
+    "body": "Escolha o idioma da interface. Sistema segue a configuração do console. Reinicie o Pakira para aplicar a mudança.",
     "image": ""
   },
   "settings/connectionShowStages": {
@@ -11,7 +11,7 @@
   },
   "settings/theme": {
     "title": "Tema",
-    "body": "Escolha o tema de cores da interface. O Akira fecha após a mudança; abra de novo para aplicar o novo tema.",
+    "body": "Escolha o tema de cores da interface. O Pakira fecha após a mudança; abra de novo para aplicar o novo tema.",
     "image": ""
   },
   "settings/version": {

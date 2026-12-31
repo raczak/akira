@@ -11,7 +11,7 @@
   },
   "settings/upnp": {
     "title": "UPnP",
-    "body": "Demande au routeur d’ouvrir un port pour jouer par Internet. Si son adresse n’est pas publique, Akira utilise STUN à la place.",
+    "body": "Demande au routeur d’ouvrir un port pour jouer par Internet. Si son adresse n’est pas publique, Pakira utilise STUN à la place.",
     "image": ""
   },
   "settings/portGuessing": {
@@ -36,7 +36,7 @@
   },
   "settings/hideAccountName": {
     "title": "Masquer le nom du compte",
-    "body": "Cache les noms et identifiants PSN dans Akira, pour partager des captures sans risque.",
+    "body": "Cache les noms et identifiants PSN dans Pakira, pour partager des captures sans risque.",
     "image": ""
   },
   "settings/runBenchmark": {
@@ -46,7 +46,7 @@
   },
   "settings/flushTrophyCache": {
     "title": "Vider le cache des trophées",
-    "body": "Supprime les trophées gardés en mémoire. Akira les recharge au besoin.",
+    "body": "Supprime les trophées gardés en mémoire. Pakira les recharge au besoin.",
     "image": ""
   }
 }

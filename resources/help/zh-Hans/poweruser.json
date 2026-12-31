@@ -6,12 +6,12 @@
   },
   "settings/ipcStats": {
     "title": "IPC 统计服务",
-    "body": "通过 Akira 的 IPC 服务提供实时串流统计，供外部叠加层和调试工具使用。",
+    "body": "通过 Pakira 的 IPC 服务提供实时串流统计，供外部叠加层和调试工具使用。",
     "image": ""
   },
   "settings/upnp": {
     "title": "UPnP",
-    "body": "请求路由器为远程游玩转发端口。若路由器报告的是私有或运营商级 NAT 地址，Akira 会忽略它并改用 STUN。",
+    "body": "请求路由器为远程游玩转发端口。若路由器报告的是私有或运营商级 NAT 地址，Pakira 会忽略它并改用 STUN。",
     "image": ""
   },
   "settings/portGuessing": {
@@ -36,7 +36,7 @@
   },
   "settings/hideAccountName": {
     "title": "隐藏账号名称",
-    "body": "在 Akira 各处遮盖 PSN 账号名称和标识符，使截图更适合分享。",
+    "body": "在 Pakira 各处遮盖 PSN 账号名称和标识符，使截图更适合分享。",
     "image": ""
   },
   "settings/runBenchmark": {
@@ -46,7 +46,7 @@
   },
   "settings/flushTrophyCache": {
     "title": "清除奖杯缓存",
-    "body": "删除已缓存的奖杯摘要、列表和详情。Akira 会在需要时重新获取。",
+    "body": "删除已缓存的奖杯摘要、列表和详情。Pakira 会在需要时重新获取。",
     "image": ""
   }
 }

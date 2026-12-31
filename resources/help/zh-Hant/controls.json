@@ -6,7 +6,7 @@
   },
   "settings/connectedControllers": {
     "title": "已連接的控制器",
-    "body": "開啟每個控制器的輸出、燈條、觸覺回饋和震動設定。請先喚醒控制器，以便 Akira 偵測到它。",
+    "body": "開啟每個控制器的輸出、燈條、觸覺回饋和震動設定。請先喚醒控制器，以便 Pakira 偵測到它。",
     "image": ""
   },
   "settings/buttonMapping": {

@@ -1,12 +1,12 @@
 {
   "settings/unlockBitrateMax":  { "title": "Unlock max bitrate", "body": "Raise the selectable bitrate limits for each resolution. This does not force the console to deliver the selected rate.", "image": "" },
-  "settings/ipcStats":          { "title": "IPC stats", "body": "Expose live stream statistics through Akira's IPC service for the external overlay and debugging tools.", "image": "" },
-  "settings/upnp":             { "title": "UPnP", "body": "Ask the router to forward a port for internet play. Akira ignores a private or carrier-grade NAT address from the router and uses STUN instead.", "image": "" },
+  "settings/ipcStats":          { "title": "IPC stats", "body": "Expose live stream statistics through Pakira's IPC service for the external overlay and debugging tools.", "image": "" },
+  "settings/upnp":             { "title": "UPnP", "body": "Ask the router to forward a port for internet play. Pakira ignores a private or carrier-grade NAT address from the router and uses STUN instead.", "image": "" },
   "settings/portGuessing":      { "title": "Port guessing", "body": "Probe extra ports to improve NAT traversal on strict networks.", "image": "" },
   "settings/portGuessingCount": { "title": "Port guess count", "body": "How many candidate ports to probe.", "image": "" },
   "settings/portGuessingSocks": { "title": "Probe socket count", "body": "How many sockets to open while probing.", "image": "" },
   "settings/autoReconnect":     { "title": "Auto reconnect", "body": "Bring a game back by itself when its connection drops, or when you return after sleep or the HOME menu. akira tries a few times, then asks you.", "image": "" },
-  "settings/hideAccountName":   { "title": "Hide account name", "body": "Mask PSN account names and identifiers throughout Akira to make screenshots safer to share.", "image": "" },
+  "settings/hideAccountName":   { "title": "Hide account name", "body": "Mask PSN account names and identifiers throughout Pakira to make screenshots safer to share.", "image": "" },
   "settings/runBenchmark":      { "title": "Run benchmark", "body": "Measure GHASH cryptographic throughput on this Switch.", "image": "" },
-  "settings/flushTrophyCache":  { "title": "Flush trophy cache", "body": "Delete cached trophy summaries, lists, and details. Akira fetches them again when needed.", "image": "" }
+  "settings/flushTrophyCache":  { "title": "Flush trophy cache", "body": "Delete cached trophy summaries, lists, and details. Pakira fetches them again when needed.", "image": "" }
 }

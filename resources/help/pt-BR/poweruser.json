@@ -6,12 +6,12 @@
   },
   "settings/ipcStats": {
     "title": "Estatísticas IPC",
-    "body": "Expõe as estatísticas do streaming ao vivo pelo serviço IPC do Akira, para o overlay externo e ferramentas de depuração.",
+    "body": "Expõe as estatísticas do streaming ao vivo pelo serviço IPC do Pakira, para o overlay externo e ferramentas de depuração.",
     "image": ""
   },
   "settings/upnp": {
     "title": "UPnP",
-    "body": "Pede ao roteador que encaminhe uma porta para jogar pela internet. O Akira ignora um endereço privado ou de NAT de operadora informado pelo roteador e usa STUN.",
+    "body": "Pede ao roteador que encaminhe uma porta para jogar pela internet. O Pakira ignora um endereço privado ou de NAT de operadora informado pelo roteador e usa STUN.",
     "image": ""
   },
   "settings/portGuessing": {
@@ -36,7 +36,7 @@
   },
   "settings/hideAccountName": {
     "title": "Ocultar nome da conta",
-    "body": "Esconde nomes e identificadores da conta PSN em todo o Akira, para compartilhar capturas de tela com mais segurança.",
+    "body": "Esconde nomes e identificadores da conta PSN em todo o Pakira, para compartilhar capturas de tela com mais segurança.",
     "image": ""
   },
   "settings/runBenchmark": {
@@ -46,7 +46,7 @@
   },
   "settings/flushTrophyCache": {
     "title": "Limpar cache de troféus",
-    "body": "Apaga resumos, listas e detalhes de troféus em cache. O Akira busca de novo quando precisar.",
+    "body": "Apaga resumos, listas e detalhes de troféus em cache. O Pakira busca de novo quando precisar.",
     "image": ""
   }
 }

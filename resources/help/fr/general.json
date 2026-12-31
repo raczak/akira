@@ -1,7 +1,7 @@
 {
   "settings/language": {
     "title": "Langue",
-    "body": "Langue de l’interface. Système suit la console. Relancez Akira pour appliquer le changement.",
+    "body": "Langue de l’interface. Système suit la console. Relancez Pakira pour appliquer le changement.",
     "image": ""
   },
   "settings/connectionShowStages": {
@@ -11,7 +11,7 @@
   },
   "settings/theme": {
     "title": "Thème",
-    "body": "Couleurs de l’interface. Akira se ferme après un changement : relancez-le pour l’appliquer.",
+    "body": "Couleurs de l’interface. Pakira se ferme après un changement : relancez-le pour l’appliquer.",
     "image": ""
   },
   "settings/version": {
@@ -21,7 +21,7 @@
   },
   "settings/wakingWait": {
     "title": "Attente du réveil",
-    "body": "Durée pendant laquelle Akira continue d’essayer après avoir réveillé la console. Augmentez-la si votre console met longtemps à être prête.",
+    "body": "Durée pendant laquelle Pakira continue d’essayer après avoir réveillé la console. Augmentez-la si votre console met longtemps à être prête.",
     "image": ""
   },
   "settings/holepunchRetry": {

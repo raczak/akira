@@ -91,9 +91,9 @@ private:
     static constexpr int FORCE_REFRESH_COOLDOWN_MINUTES = 360;
     static constexpr int LIBRARY_LOG_CAP = 50;
     static constexpr int ICON_PREFETCH_CAP = 120;
-    static constexpr const char* TROPHY_CACHE_DIR = "sdmc:/switch/akira/cache/trophies";
+    static constexpr const char* TROPHY_CACHE_DIR = "sdmc:/switch/pakira/cache/trophies";
     static constexpr const char* ICON_DIR_NAME = "icons";
-    static constexpr const char* LEGACY_RATELIMIT_PATH = "sdmc:/switch/akira/cache/ratelimit.json";
+    static constexpr const char* LEGACY_RATELIMIT_PATH = "sdmc:/switch/pakira/cache/ratelimit.json";
 
     static accounts::Error failureOf(const libchiaking::users::Unanswered& cause);
     static const char* reasonName(libchiaking::users::Unanswered::Reason reason);

@@ -1,7 +1,7 @@
 {
   "settings/language": {
     "title": "语言",
-    "body": "选择界面语言。“跟随系统”将使用 Switch 的系统语言。更改后需重启 Akira 才能生效。",
+    "body": "选择界面语言。“跟随系统”将使用 Switch 的系统语言。更改后需重启 Pakira 才能生效。",
     "image": ""
   },
   "settings/connectionShowStages": {
@@ -11,7 +11,7 @@
   },
   "settings/theme": {
     "title": "主题",
-    "body": "选择界面配色主题。更改后 Akira 会退出；重新启动即可应用新主题。",
+    "body": "选择界面配色主题。更改后 Pakira 会退出；重新启动即可应用新主题。",
     "image": ""
   },
   "settings/version": {

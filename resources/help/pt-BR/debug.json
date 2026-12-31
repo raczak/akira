@@ -1,7 +1,7 @@
 {
   "settings/enableFileLogging": {
     "title": "Log em arquivo",
-    "body": "Grava logs em /switch/akira/logs no cartão SD. As escolhas de detalhe do log são mantidas quando isto é desativado.",
+    "body": "Grava logs em /switch/pakira/logs no cartão SD. As escolhas de detalhe do log são mantidas quando isto é desativado.",
     "image": ""
   },
   "settings/debugLwipLog": {

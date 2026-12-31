@@ -1,5 +1,5 @@
 {
-  "settings/enableFileLogging": { "title": "File logging", "body": "Write logs to /switch/akira/logs on the SD card. Logging detail selections are preserved when this is disabled.", "image": "" },
+  "settings/enableFileLogging": { "title": "File logging", "body": "Write logs to /switch/pakira/logs on the SD card. Logging detail selections are preserved when this is disabled.", "image": "" },
   "settings/debugLwipLog":      { "title": "lwIP log", "body": "Include detailed VPN relay network-stack messages in the log.", "image": "" },
   "settings/debugWireguardLog": { "title": "WireGuard log", "body": "Include detailed WireGuard tunnel messages in the log.", "image": "" },
   "settings/debugRenderLog":    { "title": "Render log", "body": "Periodically log stream-view and render-state information.", "image": "" },

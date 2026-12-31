@@ -6,7 +6,7 @@
   },
   "settings/autoCheckUpdates": {
     "title": "Verificar ao iniciar",
-    "body": "Quando ativado, o Akira procura uma versão mais nova no GitHub ao iniciar (no máximo uma vez por dia) e avisa se houver. Desative para só verificar manualmente.",
+    "body": "Quando ativado, o Pakira procura uma versão mais nova no GitHub ao iniciar (no máximo uma vez por dia) e avisa se houver. Desative para só verificar manualmente.",
     "image": ""
   },
   "settings/checkForUpdates": {

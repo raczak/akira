@@ -17,7 +17,7 @@ namespace akira::consoles {
 
 namespace {
 
-const char kInstance[] = "Akira Switch";
+const char kInstance[] = "Pakira Switch";
 const char kHost[] = "akira";
 const char kServiceA[] = "_akira-pair";
 const char kServiceB[] = "_tcp";

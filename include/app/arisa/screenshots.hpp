@@ -21,7 +21,7 @@ namespace akira::app::arisa {
 
 class Screenshots final : public ::arisa::runtime::FrameObserver {
 public:
-    static constexpr std::string_view folder = "sdmc:/switch/akira/screenshots";
+    static constexpr std::string_view folder = "sdmc:/switch/pakira/screenshots";
 
     Screenshots(::arisa::provider::GpuProvider& gpu, StreamCapture& stream, Notifier& notifier, const AppSettings& settings,
         const app::Strings& strings, UiDispatcher& dispatcher);

@@ -61,7 +61,7 @@ private:
 
     static inline std::atomic<const settings::DeveloperSettings*> libraryLogSettings{nullptr};
 
-    static constexpr const char* CONFIG_PATH = "sdmc:/switch/akira/wg0.conf";
+    static constexpr const char* CONFIG_PATH = "sdmc:/switch/pakira/wg0.conf";
 
     bool parseConfigFile(const std::string& path, WgConfig& config);
     static auto valueOf(std::string_view line) -> std::string_view;
