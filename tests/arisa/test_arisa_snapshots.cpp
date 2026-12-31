@@ -1561,6 +1561,34 @@ TEST(arisa_automatic_picture_never_measured_says_so_and_changes_nothing)
     CHECK_EQ(started, 1);
 }
 
+TEST(arisa_automatic_picture_keeps_its_choice_and_says_when_to_analyse_again)
+{
+    using akira::play::StreamProfile;
+    for (const bool docked : { false, true })
+    {
+        Shots shots;
+        shots.speak("fr");
+        shots.measured(StreamProfile::Local, 60.0);
+        shots.pictureOptions().setAutomatic(true);
+        const akira::play::StreamPicture chosen = shots.automaticPicture().choose(StreamProfile::Local).picture;
+        for (int each = 0; !docked && each < 60; ++each)
+            shots.automaticPicture().learn(akira::play::LinkWindow{ .picture = chosen, .receivedMbps = 4.0, .roundTrip = 38.0,
+                .slowRoundTrip = 121.0, .lossPercent = 3.4, .picturesLost = 8 });
+        CHECK(shots.automaticPicture().choose(StreamProfile::Local).picture == chosen);
+        shots.pictureOptions().measured();
+        shots.model.ready();
+        shots.showHouse();
+        shots.model.showSettings(true);
+        REQUIRE(shots.start(shots.shell()));
+        REQUIRE(shots.settingsTab(2));
+        if (docked)
+            REQUIRE(shots.slide("picture.screen", 0.9F, 0.9F));
+        REQUIRE(shots.settle(60));
+        CHECK(shots.shows("picture.auto.why"));
+        CHECK(shots.write(docked ? "auto_room" : "auto_worse"));
+    }
+}
+
 TEST(arisa_analysis_tells_how_far_it_is_over_the_game)
 {
     using akira::play::AnalysisRun;

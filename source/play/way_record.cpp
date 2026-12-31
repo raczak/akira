@@ -80,11 +80,28 @@ void WayRecord::add(const LinkWindow& window, Day today)
     last = today;
 }
 
+void WayRecord::follow(const LinkWindow& window, Day today)
+{
+    if (since.windows >= mostSince)
+        for (int Tally::* count : {&Tally::windows, &Tally::troubled})
+            (since.*count) /= 2;
+    ++since.windows;
+    if (troubled(window))
+        ++since.troubled;
+    last = today;
+}
+
+auto WayRecord::roomForTv() const -> bool
+{
+    return done && !onTv && std::ranges::none_of(kept, [](const Tally& each) { return each.fails() || each.tooHeavy(); });
+}
+
 void WayRecord::conclude(Day today, bool tv, bool moved)
 {
     done = today;
     onTv = tv;
     still = !moved;
+    since = Tally{};
 }
 
 auto WayRecord::of(const StreamPicture& picture) const -> std::optional<Tally>
@@ -115,6 +132,7 @@ auto WayRecord::written() const -> toml::table
         table.insert("analysed", *done);
         table.insert("on_tv", onTv);
         table.insert("still", still);
+        table.insert("since", toml::array{since.windows, since.troubled});
         for (const bool tv : {false, true})
             if (const auto& picture = choice(tv))
                 table.insert(tv ? "chosen_tv" : "chosen", toml::array{toInt(picture->resolution), toInt(picture->fps), picture->bitrate});
@@ -143,6 +161,10 @@ auto WayRecord::read(const toml::table& table) -> WayRecord
             record.choose(tv, StreamPicture{.resolution = resolutionFromHeight(static_cast<int>((*kept)[0].value_or(720))),
                 .fps = (*kept)[1].value_or(60) > 30 ? VideoFps::Fps60 : VideoFps::Fps30,
                 .bitrate = std::clamp((*kept)[2].value_or(6000), 2000, 25000)});
+    if (const toml::array* games = table["since"].as_array(); games && games->size() == 2) {
+        record.since.windows = std::clamp((*games)[0].value_or(0), 0, mostSince);
+        record.since.troubled = std::clamp((*games)[1].value_or(0), 0, record.since.windows);
+    }
     if (const toml::array* rows = table["tallies"].as_array())
         for (const toml::node& row : *rows) {
             const toml::array* cells = row.as_array();

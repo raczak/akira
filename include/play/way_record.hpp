@@ -30,6 +30,8 @@ public:
     static constexpr double troubledShare = 0.12;
     /// Older play fades, so that the record follows the network as it is now.
     static constexpr int mostWindows = 360;
+    /// How much of the games since the analysis counts: the last ten minutes or so.
+    static constexpr int mostSince = 120;
 
     /// What one picture went through.
     struct Tally {
@@ -65,10 +67,13 @@ public:
         friend bool operator==(const Reading&, const Reading&) = default;
     };
 
+    /// Part of an analysis: what was chosen will rest on it.
     void add(const LinkWindow& window, Day today);
+    /// A game played since: changes nothing of what was chosen, and only tells whether the network has become worse.
+    void follow(const LinkWindow& window, Day today);
     /// The analysis came to its end on this day, with a picture that moved enough for the screen it was for.
     void conclude(Day today, bool tv, bool moved);
-    /// What was chosen for that screen stays until something speaks against it.
+    /// What was chosen for that screen stays until the next analysis.
     void choose(bool tv, const StreamPicture& picture) { chosen[tv ? 1 : 0] = picture; }
     auto choice(bool tv) const -> const std::optional<StreamPicture>& { return chosen[tv ? 1 : 0]; }
 
@@ -78,8 +83,10 @@ public:
     auto minutes() const -> int { return static_cast<int>(played * LinkMeter::window.count() / 60); }
     auto seen() const -> Day { return last; }
     auto analysed() const -> std::optional<Day> { return done; }
-    /// Whether the analysis went far enough for that screen: what suits a TV also tells about the small one.
-    auto covers(bool tv) const -> bool { return done && (onTv || !tv); }
+    /// Whether a TV could be given more than was looked for: the small screen asks for less, and got it.
+    auto roomForTv() const -> bool;
+    /// Whether the games since the analysis go badly.
+    auto worse() const -> bool { return since.fails(); }
     /// Whether the picture stood too still for the analysis to say all it could.
     auto partial() const -> bool { return still; }
 
@@ -102,6 +109,7 @@ private:
     bool onTv = false;
     bool still = false;
     std::array<std::optional<StreamPicture>, 2> chosen;
+    Tally since;
 };
 
 }

@@ -48,7 +48,7 @@ public:
     void cut(Clock::time_point now);
     /// Whether the console has to be asked for another picture now.
     [[nodiscard]] auto due(Clock::time_point now) -> bool;
-    /// The player leaves, or wants no analysis.
+    /// The player leaves or stops it: the next game starts it anew if it is still needed.
     void giveUp();
 
     auto running() const -> bool { return analysis && !analysis->done(); }

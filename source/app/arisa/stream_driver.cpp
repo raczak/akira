@@ -1044,7 +1044,8 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
                 .lighter = lighter,
                 .lighterFirst = offerUntil.has_value(),
                 .analysing = analysis.running(),
-                .automatic = services.streamState.chosen().has_value(),
+                .automatic = services.streamState.chosen()
+                    && services.streamState.picture() == services.autoPicture.choose(services.streamState.profile()).picture,
                 .help = &help,
             },
             *this, controlOptions, &picture, &sound, mapping, couch.model, services.strings),

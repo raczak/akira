@@ -93,6 +93,7 @@ auto PictureAnalysis::finish() -> Step
     over = true;
     automatic.ways[way].conclude(automatic.today(), screenOf(profile) == Screen::Tv, moved);
     automatic.keep(profile, automatic.ways[way]);
+    automatic.tidy();
     automatic.trial.reset();
     return Step::Done;
 }

@@ -29,6 +29,10 @@ AutomaticWords::AutomaticWords(play::AutoPicture::Choice choice, const app::Stri
 
 auto AutomaticWords::why() const -> std::string
 {
+    if (choice.worse)
+        return strings->text("akira/settings/auto_worse");
+    if (choice.known() && choice.roomForMore)
+        return strings->text("akira/settings/auto_room");
     if (choice.known() && choice.partial)
         return strings->text("akira/settings/auto_partial");
     switch (choice.why)
@@ -46,7 +50,7 @@ auto AutomaticWords::why() const -> std::string
 auto AutomaticWords::note() const -> composition::Element
 {
     const bool busy = !choice.known();
-    const bool bad = choice.why == Why::Unsteady || choice.partial;
+    const bool bad = choice.why == Why::Unsteady || choice.partial || choice.worse;
     return components::HStack(components::HStackOptions{ .spacing = theme::space::sm },
         components::Image(components::Image::SystemName{ busy ? "info" : bad ? "warning" : "check_circle" })
             .font(theme::Font::body)

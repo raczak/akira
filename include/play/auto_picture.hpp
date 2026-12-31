@@ -55,6 +55,10 @@ public:
         bool partial = false;
         WayRecord::Reading reading;
         int minutes = 0;
+        /// Measured for the small screen, which asks for less than this one: another analysis could find more.
+        bool roomForMore = false;
+        /// The games since the analysis go badly: the network may not be what it was.
+        bool worse = false;
         /// How many days ago the analysis was made.
         std::optional<Day> age;
 
@@ -81,14 +85,16 @@ public:
     auto usualWay() const -> StreamProfile { return usual; }
     /// The network the settings talk about while no game runs; returns whether it is another one than before.
     [[nodiscard]] auto look(std::string network) -> bool;
-    /// Learns from a game, whether or not the choices are used.
+    /// Hears how the games go once a way was analysed. What was chosen does not move: only another analysis does that.
     void learn(const LinkWindow& window);
 
-    /// Whether the way about to be used, or just used, still has to be measured for that screen.
+    /// Whether the way about to be used was never measured, for any screen: once is enough.
     auto needsAnalysis(StreamProfile profile) const -> bool { return on && !choose(profile).known(); }
     auto choose(StreamProfile profile) const -> Choice;
     /// What to ask of the console: what is being tried, or what was chosen.
     auto asked(StreamProfile profile) const -> Choice;
+    /// The same, or nothing while the settings of the player are the ones to follow.
+    auto used(StreamProfile profile) const -> std::optional<Choice>;
     /// Every picture this way can be trusted with, the best first.
     auto ranking(StreamProfile profile) const -> std::vector<PictureScore::Rated>;
 
@@ -98,14 +104,18 @@ public:
 private:
     friend class PictureAnalysis;
 
-    static constexpr std::size_t mostWays = 16;
+    static constexpr std::size_t mostWays = 32;
 
     static auto routeName(StreamProfile way) -> std::string;
     /// The best picture for what was measured so far, whether or not the analysis came to its end.
     auto weigh(StreamProfile profile, const WayRecord& known) const -> Choice;
     auto today() const -> Day;
-    /// Settles on one picture for each screen that was measured, so that it does not change from game to game.
+    /// Settles on one picture for each screen, so that it does not change from game to game.
     void keep(StreamProfile way, WayRecord& known) const;
+    /// Forgets the way not used for the longest when there are too many.
+    void tidy();
+    /// The name of the way the settings and the next game talk about.
+    auto place(StreamProfile way) const -> std::string;
     auto record(StreamProfile way) const -> const WayRecord*;
     void read(const toml::table& config);
 

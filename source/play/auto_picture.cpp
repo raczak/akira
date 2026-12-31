@@ -39,20 +39,21 @@ auto AutoPicture::today() const -> Day
 
 void AutoPicture::enter(StreamProfile way, std::string network)
 {
-    const std::string route = routeName(way);
-    here = network;
+    here = std::move(network);
     usual = routeOf(way);
-    current = route + "/" + (network.empty() ? "unknown" : std::move(network));
-    latest[route] = current;
-    if (const auto known = ways.find(current); known != ways.end())
-        keep(way, known->second);
+    // A network that cannot be told is taken for the last one: measuring it once more would be for nothing.
+    current = place(way);
+    latest[routeName(way)] = current;
 }
 
 void AutoPicture::learn(const LinkWindow& window)
 {
-    if (current.empty())
-        return;
-    ways[current].add(window, today());
+    if (const auto known = ways.find(current); known != ways.end() && known->second.analysed())
+        known->second.follow(window, today());
+}
+
+void AutoPicture::tidy()
+{
     while (ways.size() > mostWays) {
         const auto oldest = std::ranges::min_element(ways, {}, [this](const auto& way) {
             return std::pair(way.first == current, way.second.seen());
@@ -64,8 +65,7 @@ void AutoPicture::learn(const LinkWindow& window)
 void AutoPicture::keep(StreamProfile way, WayRecord& known) const
 {
     for (const Screen screen : {Screen::Handheld, Screen::Tv})
-        if (known.covers(screen == Screen::Tv))
-            known.choose(screen == Screen::Tv, weigh(shownOn(way, screen), known).picture);
+        known.choose(screen == Screen::Tv, weigh(shownOn(way, screen), known).picture);
 }
 
 auto AutoPicture::look(std::string network) -> bool
@@ -76,13 +76,19 @@ auto AutoPicture::look(std::string network) -> bool
     return true;
 }
 
-auto AutoPicture::record(StreamProfile way) const -> const WayRecord*
+auto AutoPicture::place(StreamProfile way) const -> std::string
 {
     const std::string route = routeName(way);
+    if (!here.empty())
+        return route + "/" + here;
     // Without a network to go by, the one last used says the most.
     const auto last = latest.find(route);
-    const std::string key = !here.empty() ? route + "/" + here : last != latest.end() ? last->second : std::string();
-    const auto found = ways.find(key);
+    return last != latest.end() ? last->second : route + "/unknown";
+}
+
+auto AutoPicture::record(StreamProfile way) const -> const WayRecord*
+{
+    const auto found = ways.find(place(way));
     return found == ways.end() ? nullptr : &found->second;
 }
 
@@ -90,7 +96,7 @@ auto AutoPicture::weigh(StreamProfile profile, const WayRecord& known) const -> 
 {
     const PictureScore score(profile, fsr4k, known);
     const std::optional<StreamPicture>& kept = known.choice(screenOf(profile) == Screen::Tv);
-    const PictureScore::Rated best = kept && score.allows(*kept) ? score.rate(*kept) : score.ranked().front();
+    const PictureScore::Rated best = kept ? score.rate(*kept) : score.ranked().front();
     const StreamPicture ideal = score.ideal().picture;
     const auto percent = [](double mark) { return static_cast<int>(std::lround(mark * 100.0)); };
     using Why = Choice::Why;
@@ -106,7 +112,9 @@ auto AutoPicture::weigh(StreamProfile profile, const WayRecord& known) const -> 
                                     : Why::NetworkLimit,
         .partial = known.partial(),
         .reading = known.reading(),
-        .minutes = known.minutes()};
+        .minutes = known.minutes(),
+        .roomForMore = screenOf(profile) == Screen::Tv && known.roomForTv() && best.picture != ideal,
+        .worse = known.worse() && !score.unsteady()};
     if (known.analysed())
         choice.age = std::max<Day>(0, today() - *known.analysed());
     return choice;
@@ -115,7 +123,7 @@ auto AutoPicture::weigh(StreamProfile profile, const WayRecord& known) const -> 
 auto AutoPicture::choose(StreamProfile profile) const -> Choice
 {
     const WayRecord* const found = record(profile);
-    if (found && found->covers(screenOf(profile) == Screen::Tv))
+    if (found && found->analysed())
         return weigh(profile, *found);
     Choice first = weigh(profile, WayRecord());
     first.why = Choice::Why::Unknown;
@@ -131,6 +139,14 @@ auto AutoPicture::asked(StreamProfile profile) const -> Choice
     tried.picture = *trial;
     tried.why = Choice::Why::Trying;
     return tried;
+}
+
+auto AutoPicture::used(StreamProfile profile) const -> std::optional<Choice>
+{
+    if (!on)
+        return std::nullopt;
+    Choice choice = asked(profile);
+    return choice.why == Choice::Why::Unknown ? std::nullopt : std::optional(std::move(choice));
 }
 
 auto AutoPicture::ranking(StreamProfile profile) const -> std::vector<PictureScore::Rated>

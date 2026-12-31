@@ -66,7 +66,7 @@
   },
   "settings/autoPicture": {
     "title": "Ajuste automático",
-    "body": "O Akira mede a rede durante um jogo, de 1 a 3 minutos: dados recebidos, ping e seus picos, dados perdidos, e o que o Switch acompanha. Depois avalia cada combinação de resolução, fluidez e taxa de bits, e usa o melhor equilíbrio.\nCada Wi-Fi, a VPN e cada tela são medidos uma vez. Desativado, seus ajustes voltam; reativado, a última análise vale na hora.",
+    "body": "O Akira mede a rede durante um jogo, de 1 a 3 minutos: dados recebidos, ping e seus picos, dados perdidos, e o que o Switch acompanha. Depois avalia cada combinação de resolução, fluidez e taxa de bits, e usa o melhor equilíbrio.\nCada Wi-Fi é medido uma única vez, e mais uma vez pela VPN; os ajustes encontrados ficam guardados, jogo após jogo, até você refazer a análise. Desativado, seus ajustes voltam; reativado, a última análise vale na hora.",
     "image": ""
   },
   "settings/autoAgain": {

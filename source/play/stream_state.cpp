@@ -20,7 +20,7 @@ void StreamState::setProfile(StreamProfile value)
     if (routeOf(value) != routeOf(activeProfile))
         lighter.reset();
     activeProfile = value;
-    tuned = automatic.enabled() ? std::optional(automatic.asked(value)) : std::nullopt;
+    tuned = automatic.used(value);
 }
 
 auto StreamState::picture() const -> StreamPicture
@@ -32,7 +32,8 @@ auto StreamState::picture() const -> StreamPicture
 
 auto StreamState::wanted(StreamProfile value) const -> StreamPicture
 {
-    return automatic.enabled() ? automatic.asked(value).picture : stream.picture(value);
+    const std::optional<AutoPicture::Choice> choice = automatic.used(value);
+    return choice ? choice->picture : stream.picture(value);
 }
 
 bool StreamState::easuEnabled() const

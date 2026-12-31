@@ -364,7 +364,7 @@ TEST(analysis_given_up_brings_back_what_was_known)
     CHECK(fixture.automatic->needsAnalysis(StreamProfile::Local));
 }
 
-TEST(auto_picture_asks_for_an_analysis_once_for_each_network_way_and_screen)
+TEST(auto_picture_asks_for_an_analysis_once_for_each_network_and_way)
 {
     Fixture fixture;
     fixture.automatic->enter(StreamProfile::Local, "home");
@@ -372,10 +372,17 @@ TEST(auto_picture_asks_for_an_analysis_once_for_each_network_way_and_screen)
     CHECK(fixture.automatic->needsAnalysis(StreamProfile::Local));
     fixture.analyse(StreamProfile::Local, Network{});
     CHECK(!fixture.automatic->needsAnalysis(StreamProfile::Local));
-    // The small screen says too little about what a TV needs, but not the other way round.
-    CHECK(fixture.automatic->needsAnalysis(StreamProfile::LocalTv));
+    // Docking on the same network is no reason to be measured again: the TV gets the best of what was shown to come
+    // through, and is told that there may be more.
+    CHECK(!fixture.automatic->needsAnalysis(StreamProfile::LocalTv));
+    const auto docked = fixture.automatic->choose(StreamProfile::LocalTv);
+    CHECK(docked.picture.resolution == VideoResolution::P1080);
+    CHECK(docked.picture.bitrate <= 12500);
+    CHECK(docked.roomForMore);
     fixture.analyse(StreamProfile::LocalTv, Network{});
     CHECK(!fixture.automatic->needsAnalysis(StreamProfile::LocalTv));
+    CHECK(!fixture.automatic->choose(StreamProfile::LocalTv).roomForMore);
+    CHECK(fixture.automatic->choose(StreamProfile::LocalTv).picture.bitrate > docked.picture.bitrate);
     CHECK(!fixture.automatic->needsAnalysis(StreamProfile::Local));
     CHECK(fixture.automatic->needsAnalysis(StreamProfile::Vpn));
 
@@ -397,20 +404,59 @@ TEST(auto_picture_asks_for_an_analysis_once_for_each_network_way_and_screen)
     CHECK(fixture.automatic->choose(StreamProfile::Local) == known);
 }
 
-TEST(auto_picture_goes_down_after_a_bad_game_and_never_up_by_itself)
+TEST(auto_picture_keeps_what_was_measured_game_after_game)
+{
+    for (const StreamProfile profile : { StreamProfile::Local, StreamProfile::Vpn, StreamProfile::LocalTv, StreamProfile::Remote })
+        for (const double carries : { 5.0, 9.0, 100.0 }) {
+            Fixture fixture;
+            const auto measured = fixture.analyse(profile, Network{ .carriesMbps = carries }).choice;
+            // Good games, bad games, for weeks.
+            for (int game = 0; game < 30; ++game) {
+                fixture.automatic->setToday(20000 + game * 3);
+                const StreamPicture played = fixture.play(profile, Network{ .carriesMbps = game % 3 == 2 ? 2.0 : carries }, 10);
+                CHECK(played == measured.picture);
+                CHECK(!fixture.automatic->needsAnalysis(profile));
+            }
+            const auto after = fixture.automatic->choose(profile);
+            CHECK(after.picture == measured.picture);
+            CHECK(after.why == measured.why);
+            CHECK_EQ(after.sharpening, measured.sharpening);
+        }
+}
+
+TEST(auto_picture_says_when_the_network_became_worse_and_leaves_it_to_the_player)
 {
     Fixture fixture;
-    CHECK_EQ(fixture.analyse(StreamProfile::Vpn, Network{}).choice.picture.bitrate, fixture.automatic->choose(StreamProfile::Vpn).picture.bitrate);
-    const int high = fixture.automatic->choose(StreamProfile::Vpn).picture.bitrate;
-    for (int game = 0; game < 6; ++game)
-        fixture.play(StreamProfile::Vpn, Network{ .carriesMbps = 6.5 });
-    const int low = fixture.automatic->choose(StreamProfile::Vpn).picture.bitrate;
-    CHECK(low < high);
-    CHECK(low / 1000.0 * 0.9 <= 6.5);
-    for (int game = 0; game < 6; ++game)
-        fixture.play(StreamProfile::Vpn, Network{});
-    CHECK_EQ(fixture.automatic->choose(StreamProfile::Vpn).picture.bitrate, low);
-    CHECK_EQ(fixture.analyse(StreamProfile::Vpn, Network{}).choice.picture.bitrate, high);
+    const auto high = fixture.analyse(StreamProfile::Vpn, Network{}).choice;
+    CHECK(!high.worse);
+    fixture.play(StreamProfile::Vpn, Network{ .carriesMbps = 6.5 });
+    CHECK(fixture.automatic->choose(StreamProfile::Vpn).worse);
+    CHECK(fixture.automatic->choose(StreamProfile::Vpn).picture == high.picture);
+    CHECK(fixture.store->trySave());
+    {
+        Fixture again("akira-auto-picture", false);
+        again.automatic->look("home");
+        CHECK(again.automatic->choose(StreamProfile::Vpn).worse);
+    }
+    // One bad evening is forgotten.
+    fixture.play(StreamProfile::Vpn, Network{}, 60);
+    CHECK(!fixture.automatic->choose(StreamProfile::Vpn).worse);
+    fixture.play(StreamProfile::Vpn, Network{ .carriesMbps = 6.5 });
+    const auto low = fixture.analyse(StreamProfile::Vpn, Network{ .carriesMbps = 6.5 }).choice;
+    CHECK(!low.worse);
+    CHECK(low.picture.bitrate < high.picture.bitrate);
+}
+
+TEST(auto_picture_takes_a_network_it_cannot_tell_for_the_last_one)
+{
+    Fixture fixture;
+    fixture.analyse(StreamProfile::Local, Network{ .carriesMbps = 9.0 });
+    const StreamPicture picture = fixture.automatic->choose(StreamProfile::Local).picture;
+    fixture.automatic->enter(StreamProfile::Local, "");
+    CHECK(!fixture.automatic->needsAnalysis(StreamProfile::Local));
+    CHECK(fixture.automatic->choose(StreamProfile::Local).picture == picture);
+    fixture.automatic->enter(StreamProfile::Local, "home");
+    CHECK(!fixture.automatic->needsAnalysis(StreamProfile::Local));
 }
 
 TEST(auto_picture_hears_a_queue_before_anything_is_lost)
@@ -422,7 +468,7 @@ TEST(auto_picture_hears_a_queue_before_anything_is_lost)
         const bool late = each % 3 == 0;
         fixture.automatic->learn(LinkWindow{ .picture = picture, .receivedMbps = 9.0, .roundTrip = 40.0, .slowRoundTrip = late ? 160.0 : 48.0 });
     }
-    CHECK(fixture.automatic->choose(StreamProfile::Vpn).picture.bitrate < picture.bitrate);
+    CHECK(fixture.automatic->choose(StreamProfile::Vpn).worse);
 }
 
 TEST(auto_picture_tells_networks_and_the_vpn_apart)
@@ -661,4 +707,53 @@ TEST(analysis_run_stops_when_the_automatic_picture_is_turned_off)
     CHECK_EQ(session.play({ .carriesMbps = 3.0 }, 60), 0);
     CHECK(!session.run.running());
     CHECK(!session.run.told(session.now).has_value());
+}
+
+TEST(analysis_run_happens_once_for_a_network_however_many_games_follow)
+{
+    Fixture fixture;
+    const Network network{ .carriesMbps = 6.0 };
+    int cuts = 0;
+    for (int game = 0; game < 12; ++game) {
+        // Akira is started again each time, docked or not.
+        CHECK(fixture.store->trySave());
+        Fixture later("akira-auto-picture", false);
+        Session session(later);
+        session.open(game % 2 == 0 ? StreamProfile::Local : StreamProfile::LocalTv);
+        CHECK(session.run.running() == (game == 0));
+        const int asked = session.play(network, 240);
+        CHECK(game == 0 ? asked >= 1 : asked == 0);
+        cuts += asked;
+        if (game > 0)
+            CHECK(session.phases.empty());
+        CHECK(later.store->trySave());
+        fixture.automatic.reset();
+        fixture.store.emplace(fixture.folder);
+        fixture.automatic.emplace(*fixture.store, false);
+        fixture.store->finishLoading();
+    }
+    CHECK(cuts <= 3);
+}
+
+TEST(analysis_run_stopped_leaves_the_own_settings_and_comes_back_with_the_next_game)
+{
+    Fixture fixture;
+    Session session(fixture);
+    session.open(StreamProfile::Vpn);
+    session.play({}, 20);
+    session.run.giveUp();
+    CHECK_EQ(session.play({}, 120), 0);
+    CHECK(!fixture.automatic->used(StreamProfile::Vpn).has_value());
+    session.open(StreamProfile::Vpn);
+    CHECK(session.run.running());
+    session.play({}, 180);
+    const StreamPicture known = fixture.automatic->choose(StreamProfile::Vpn).picture;
+    // Stopping another analysis leaves the last one in use, and it is not needed again.
+    session.run.ask();
+    session.open(StreamProfile::Vpn);
+    session.play({ .carriesMbps = 3.0 }, 12);
+    session.run.giveUp();
+    CHECK(fixture.automatic->choose(StreamProfile::Vpn).picture == known);
+    session.open(StreamProfile::Vpn);
+    CHECK(!session.run.running());
 }
