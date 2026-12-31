@@ -45,9 +45,6 @@ public:
     float rcasSharpness() const;
 
 private:
-    /// Enough to bring back edges after rebuilding a picture, without a halo around them.
-    static constexpr float tunedSharpness = 1.0f;
-
     const StreamSettings& stream;
     const AutoPicture& automatic;
     settings::DeveloperSettings& developer;

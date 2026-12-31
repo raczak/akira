@@ -97,6 +97,10 @@ public:
         std::optional<StreamPicture> lighter;
         /// Whether that offer brought the player here.
         bool lighterFirst = false;
+        /// Whether the network is being measured right now.
+        bool analysing = false;
+        /// Whether the game already runs with the picture chosen automatically.
+        bool automatic = false;
         /// What each picture setting does, shown when the player stops on it.
         const settings::HelpCatalog* help = nullptr;
 
@@ -109,6 +113,7 @@ public:
     static const ::arisa::composition::StateKey<DiagnosticsAppearance> overlay;
     static constexpr ::arisa::composition::StateKey<int> topic{ "stream-dock-topic", 0 };
     static constexpr float tileMinimum = 138.0F;
+    static constexpr std::size_t gameFacts = 2;
     static constexpr float tileSpacing = 12.0F;
     static constexpr float diagnosticsHeight = 400.0F;
     static constexpr std::array<const char*, 3> topics{ "akira/diagnostics/topic_wifi", "akira/diagnostics/topic_speed",
@@ -130,8 +135,10 @@ private:
     auto dock(::arisa::composition::StateHandle<int> chosen, const std::vector<Panel>& shown) const
         -> ::arisa::composition::Element;
     auto automaticPanel(StreamProfile which) const -> ::arisa::composition::Element;
-    auto automaticSwitch(bool on) const -> ::arisa::composition::Element;
+    auto automaticSwitch() const -> ::arisa::composition::Element;
     auto applyButton() const -> ::arisa::composition::Element;
+    auto wideButton(const char* label, const char* symbol, const char* key, bool prominent, std::function<void()> pressed) const
+        -> ::arisa::composition::Element;
     auto streamPanel(const settings::ui::PictureOptions::Values& values) const -> ::arisa::composition::Element;
     auto explained(::arisa::composition::Element row, std::string_view id) const -> ::arisa::composition::Element;
     auto bitrateRow(StreamProfile profile, const PictureProfile& shown) const -> ::arisa::composition::Element;

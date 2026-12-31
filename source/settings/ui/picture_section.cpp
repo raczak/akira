@@ -1,6 +1,7 @@
 #include "settings/ui/picture_section.hpp"
 #include "settings/ui/pad_slider.hpp"
 
+#include <arisa/components/button_sizing.hpp>
 #include <arisa/components/button.hpp>
 #include <arisa/components/button_style.hpp>
 #include <arisa/components/image.hpp>
@@ -73,8 +74,7 @@ auto PictureSection::body(composition::Context& context) const -> composition::E
     static_cast<void>(context.read(model->view()));
     const bool legacy = model->parts().maintenance.legacyProfile();
     const auto chosen = context.state(route);
-    const play::StreamProfile shown =
-        legacy && chosen.get() == play::StreamProfile::Remote ? play::StreamProfile::Local : chosen.get();
+    const play::StreamProfile shown = shownRoute(*options, chosen.get(), legacy);
     const auto picked = context.state(screen);
     const play::StreamProfile which = play::shownOn(shown, picked.get().value_or(currentScreen(*model)));
     const play::PictureProfile& profile = options->profile(which);
@@ -95,6 +95,12 @@ auto PictureSection::body(composition::Context& context) const -> composition::E
     return structure::Form(std::move(sections));
 }
 
+auto PictureSection::shownRoute(const PictureOptions& options, std::optional<play::StreamProfile> picked, bool legacy) -> play::StreamProfile
+{
+    const play::StreamProfile wanted = picked.value_or(options.usualWay());
+    return legacy && wanted == play::StreamProfile::Remote ? play::StreamProfile::Local : wanted;
+}
+
 auto PictureSection::automaticSwitch() const -> composition::Element
 {
     PictureOptions* edit = options;
@@ -109,19 +115,25 @@ auto PictureSection::automaticWay(play::StreamProfile profile) const -> composit
     PictureOptions* edit = options;
     const AutomaticWords words(edit->choice(profile), *strings);
     std::vector<composition::Element> rows;
-    for (const AutomaticWords::Fact& fact : words.facts())
+    for (const AutomaticWords::Fact& fact : words.beside(edit->profile(profile)))
         rows.push_back(components::LabeledContent(fact.label, fact.value).id(composition::ElementKey{ "picture.auto." + fact.key }));
-    if (words.measured())
-        rows.push_back(components::Button(strings->text("akira/settings/auto_again"),
-            components::Image::SystemName{ "restart_alt" }, [edit, profile] { edit->measureAgain(profile); })
-                           .button_style(components::ButtonStyle::glass(theme::Glass::clear()))
-                           .help(help->title("settings/autoAgain"), help->body("settings/autoAgain"))
-                           .id(composition::ElementKey{ "picture.auto.again" }));
+    composition::Element analyse = components::Button(
+        strings->text(words.known() ? "akira/settings/auto_again" : "akira/settings/auto_analyse"),
+        components::Image::SystemName{ words.known() ? "restart_alt" : "wifi_find" }, [edit] { edit->analyse(); })
+                                       .button_style(words.known() ? components::ButtonStyle::glass(theme::Glass::clear())
+                                                                   : components::ButtonStyle::glass_prominent())
+                                       .button_sizing(components::ButtonSizing::flexible)
+                                       .id(composition::ElementKey{ "picture.auto.analyse" });
+    // What to do comes first as long as there is nothing else to read.
+    if (words.known())
+        rows.push_back(std::move(analyse).help(help->title("settings/autoAgain"), help->body("settings/autoAgain")));
+    else
+        rows.insert(rows.begin(), std::move(analyse));
     return structure::Section(
         structure::Section::Labels{ .header = components::VStack(
                                         components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                             .spacing = theme::space::xs },
-                                        components::Text(strings->text("akira/settings/auto_result")),
+                                        components::Text(strings->text(words.known() ? "akira/settings/auto_result" : "akira/settings/auto_unknown_short")),
                                         words.note().id(composition::ElementKey{ "picture.auto.why" })) },
         std::move(rows));
 }
@@ -201,7 +213,7 @@ auto PictureSection::screenPicker(composition::StateHandle<std::optional<play::S
         .id(composition::ElementKey{ "picture.screen" });
 }
 
-auto PictureSection::routePicker(composition::StateHandle<play::StreamProfile> chosen, bool legacy) const
+auto PictureSection::routePicker(composition::StateHandle<std::optional<play::StreamProfile>> chosen, bool legacy) const
     -> composition::Element
 {
     const std::string local = strings->text("akira/settings/profile_local");
@@ -209,9 +221,7 @@ auto PictureSection::routePicker(composition::StateHandle<play::StreamProfile> c
     const std::string vpn = strings->text("akira/settings/profile_vpn");
     return controls::Picker(strings->text("akira/settings/stream_settings_for"),
         composition::Binding<play::StreamProfile>(
-            [chosen, legacy] {
-                return legacy && chosen.get() == play::StreamProfile::Remote ? play::StreamProfile::Local : chosen.get();
-            },
+            [chosen, legacy, options = options] { return shownRoute(*options, chosen.get(), legacy); },
             [chosen](play::StreamProfile value) { chosen.set(value); }),
         [local, remote, vpn, legacy] {
             std::vector<composition::Element> items;

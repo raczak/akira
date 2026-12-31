@@ -78,6 +78,9 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/play/picture_advice.cpp \
                       $(CURDIR)/source/play/way_record.cpp \
                       $(CURDIR)/source/play/auto_picture.cpp \
+                      $(CURDIR)/source/play/picture_analysis.cpp \
+                      $(CURDIR)/source/play/analysis_run.cpp \
+                      $(CURDIR)/source/play/picture_score.cpp \
                       $(CURDIR)/source/play/link_meter.cpp \
                       $(CURDIR)/source/settings/settings_store.cpp \
                       $(CURDIR)/source/settings/help_catalog.cpp \
@@ -127,6 +130,7 @@ ARISA_TEST_SCREENS  = $(CURDIR)/source/consoles/ui/console_shelf.cpp \
                       $(CURDIR)/source/play/ui/connecting_screen.cpp \
                       $(CURDIR)/source/play/ui/stream_dock.cpp \
                       $(CURDIR)/source/play/ui/game_notice.cpp \
+                      $(CURDIR)/source/play/ui/analysis_words.cpp \
                       $(CURDIR)/source/play/stream_picture.cpp \
                       $(CURDIR)/source/play/ui/menu_hold_hint.cpp \
                       $(CURDIR)/source/play/ui/stats_board.cpp \
@@ -234,6 +238,9 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/link_meter.cpp \
                 $(CURDIR)/source/play/way_record.cpp \
                 $(CURDIR)/source/play/auto_picture.cpp \
+                $(CURDIR)/source/play/picture_analysis.cpp \
+                $(CURDIR)/source/play/analysis_run.cpp \
+                $(CURDIR)/source/play/picture_score.cpp \
                 $(CURDIR)/source/play/stream_state.cpp \
                 $(CURDIR)/source/play/battery_watch.cpp \
                 $(CURDIR)/source/play/stream_picture.cpp \

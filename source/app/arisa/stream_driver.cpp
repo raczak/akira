@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -29,6 +30,7 @@
 #include "network/wireguard_manager.hpp"
 #include "platform/factory.hpp"
 #include "play/auto_picture.hpp"
+#include "play/picture_score.hpp"
 #include "play/connect_failure.hpp"
 #include "play/connect_words.hpp"
 #include "play/stream_summary.hpp"
@@ -41,6 +43,7 @@
 #include "play/stream_route.hpp"
 #include "play/stream_state.hpp"
 #include "play/pad_choice.hpp"
+#include "play/ui/analysis_words.hpp"
 #include "play/ui/connecting_screen.hpp"
 #include "play/ui/couch_prompt.hpp"
 #include "play/ui/login_pin_card.hpp"
@@ -76,6 +79,7 @@ StreamDriver::StreamDriver(Services& services, StreamStage& stage, Window& windo
     , notifier(notifier)
     , ended(std::move(ended))
     , hud(services, stage)
+    , analysis(services.autoPicture)
 {
 }
 
@@ -89,6 +93,7 @@ StreamDriver::~StreamDriver()
     trouble.reset();
     screenQuestion.reset();
     banner.reset();
+    analysisBanner.reset();
     hud.hide();
     if (video == Video::shown)
         services.session.get().claimTouches(nullptr);
@@ -387,6 +392,9 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     screenSince.reset();
     const play::StreamRoute route(target.isRemote(), services.wireGuard.isConnected(), target.isPS5(), screen);
     services.autoPicture.enter(route.profile(), network::CurrentNetwork::mark());
+    analysis.starting(route.profile());
+    if (analysis.running())
+        services.streamState.lighten(std::nullopt);
     services.streamState.setProfile(route.profile());
     logChoice();
     session.setVolume(services.stream.volume());
@@ -495,6 +503,7 @@ auto StreamDriver::restartedForTunnel() -> bool
 void StreamDriver::startAgain()
 {
     consoles::Host* const target = host;
+    comesBack = true;
     connection->leave(false);
     stop();
     if (!target)
@@ -557,6 +566,9 @@ void StreamDriver::tick()
     hud.sample();
     followLink();
     showBanner();
+    followAnalysis();
+    if (!connection)
+        return;
     followBatteries();
     if (Clock::now() >= healthAt)
         logHealth();
@@ -664,14 +676,38 @@ void StreamDriver::followLink()
     if (now < linkAt)
         return;
     linkAt = now + linkEvery;
+    const bool measuring = analysis.running();
     if (recovery.trouble() != play::GameRecovery::Trouble::None)
     {
-        // A cut says nothing about how much the network carries.
+        // A cut says nothing about how much the network carries, unless it comes back with the same picture. A VPN
+        // that went away is another matter.
         linkMeter.interrupt(now);
+        tellCut();
+    }
+    else
+    {
+        cutTold = false;
+        // The picture stands still under a menu.
+        if (busy())
+            linkMeter.interrupt(now);
+        else if (const auto window = linkMeter.sample(services.session.get().getStreamStats(), now))
+        {
+            if (measuring)
+                log::info("[AUTO] window: {:.1f} Mbps, {:.0f} ms (up to {:.0f}), {:.1f}% lost, {} pictures lost, decoding {:.1f} ms{}",
+                    window->receivedMbps, window->roundTrip, window->slowRoundTrip, window->lossPercent, window->picturesLost,
+                    window->decodeMs, window->overloaded ? ", too slow" : "");
+            analysis.learn(*window, now);
+        }
+    }
+    if (measuring && !analysis.running())
+        analysed();
+    if (recovery.trouble() != play::GameRecovery::Trouble::None)
+        return;
+    if (measuring)
+    {
+        weakLink.interrupt();
         return;
     }
-    if (const auto window = linkMeter.sample(services.session.get().getStreamStats(), now))
-        services.autoPicture.learn(*window);
     if (offerUntil && now >= *offerUntil)
         offerUntil.reset();
     if (!weakLink.sample(hud.report().networkSuffers(), now) || busy())
@@ -686,6 +722,12 @@ void StreamDriver::followLink()
         .detail = services.strings.format("akira/stream/weak_detail", play::toString(lighter->resolution)), .symbol = "warning" });
 }
 
+void StreamDriver::tellCut()
+{
+    if (!std::exchange(cutTold, true) && (!throughTunnel || services.wireGuard.isConnected()))
+        analysis.cut(Clock::now());
+}
+
 void StreamDriver::showBanner()
 {
     const bool wanted = !busy() && (offerUntil || (troubleKnown && recovery.trouble() != play::GameRecovery::Trouble::None));
@@ -695,12 +737,71 @@ void StreamDriver::showBanner()
         return;
     }
     if (!banner)
-        banner.emplace(stage.overlays().show(composition::OverlayLayer::hud, play::ui::GameBanner(notice),
-            runtime::OverlayBehaviour{
-                .input = composition::OverlayInput::passthrough,
-                .alignment = composition::Alignment::top,
-                .transition = ::arisa::motion::Transition::opacity(),
-            }));
+        banner.emplace(bannerOver(notice));
+}
+
+auto StreamDriver::bannerOver(const play::ui::GameNotice::Shown& told) -> runtime::OverlayHandle
+{
+    return stage.overlays().show(composition::OverlayLayer::hud, play::ui::GameBanner(told),
+        runtime::OverlayBehaviour{
+            .input = composition::OverlayInput::passthrough,
+            .alignment = composition::Alignment::top,
+            .transition = ::arisa::motion::Transition::opacity(),
+        });
+}
+
+void StreamDriver::followAnalysis()
+{
+    const Clock::time_point now = Clock::now();
+    // A menu is not taken away from under the player; a lost connection has nothing to lose.
+    if ((!busy() || trouble) && analysis.due(now))
+    {
+        log::info("[AUTO] asking the console for another picture");
+        comesBack = true;
+        connection->leave(false);
+        stop();
+        reconnect();
+        return;
+    }
+    const std::optional<play::AnalysisRun::Told> told = busy() || banner ? std::nullopt : analysis.told(now);
+    if (!told)
+    {
+        analysisBanner.reset();
+        return;
+    }
+    if (play::ui::GameNotice words = play::ui::AnalysisWords(*told, services.strings).notice(); words != analysisNotice.get())
+        analysisNotice.set(std::move(words));
+    if (!analysisBanner)
+        analysisBanner.emplace(bannerOver(analysisNotice));
+}
+
+void StreamDriver::analysed()
+{
+    services.store.save();
+    picture.measured();
+    const play::StreamProfile way = services.streamState.profile();
+    const std::vector<play::PictureScore::Rated> ranked = services.autoPicture.ranking(way);
+    for (const play::PictureScore::Rated& each : ranked | std::views::take(5))
+        log::info("[AUTO] rated {:.3f}: {} at {} fps and {} kbps, image {:.2f}, steadiness {:.2f}, reaction {:.2f}", each.total,
+            play::toString(each.picture.resolution), play::toInt(each.picture.fps), each.picture.bitrate, each.image, each.steadiness, each.reaction);
+    logChoice(services.autoPicture.choose(way));
+}
+
+void StreamDriver::analyse()
+{
+    if (!connection || !host)
+        return;
+    log::info("[AUTO] the player asks for an analysis");
+    picture.setAutomatic(true);
+    analysis.ask();
+    restart();
+}
+
+void StreamDriver::stopAnalysis()
+{
+    log::info("[AUTO] the player stops the analysis");
+    analysis.giveUp();
+    resume();
 }
 
 void StreamDriver::followScreen()
@@ -715,7 +816,7 @@ void StreamDriver::followScreen()
             screenAnswered(false);
         return;
     }
-    if (!screenSince || Clock::now() - *screenSince < screenSettles || busy() || recovery.trouble() != play::GameRecovery::Trouble::None)
+    if (!screenSince || Clock::now() - *screenSince < screenSettles || busy() || analysis.running() || recovery.trouble() != play::GameRecovery::Trouble::None)
         return;
     screenSince.reset();
     // Too much detail for the small screen is no loss; too little shows on a TV.
@@ -791,6 +892,7 @@ void StreamDriver::enterVideo()
         hud.show();
     healthAt = Clock::now() + healthEvery;
     weakLink.begin(Clock::now());
+    analysis.shown(Clock::now());
     log::info("[ARISA] from the press to the picture, {}", timeline.line());
     log::info("[ARISA] video owns the screen; akira presents and the overlay is embedded");
 }
@@ -828,9 +930,8 @@ auto inWords(play::AutoPicture::Choice::Why why) -> const char*
     using Why = play::AutoPicture::Choice::Why;
     switch (why)
     {
-        case Why::Starting: return "nothing measured yet";
-        case Why::Learning: return "still measuring";
-        case Why::Trying: return "trying one step more";
+        case Why::Unknown: return "never measured";
+        case Why::Trying: return "being measured";
         case Why::Best: return "best for this screen";
         case Why::NetworkLimit: return "the network fails with more";
         case Why::SwitchLimit: return "the Switch is too slow for more";
@@ -843,21 +944,29 @@ auto inWords(play::AutoPicture::Choice::Why why) -> const char*
 
 void StreamDriver::logChoice()
 {
-    const std::optional<play::AutoPicture::Choice>& chosen = services.streamState.chosen();
-    if (!chosen)
-        return;
-    log::info("[AUTO] {} at {} fps and {} kbps: {}, measured {}%; {} min known, {:.0f} ms (up to {:.0f}), {:.1f}% lost, {:.1f} Mbps received",
-        play::toString(chosen->picture.resolution), play::toInt(chosen->picture.fps), chosen->picture.bitrate,
-        inWords(chosen->why), chosen->progress, chosen->minutes, chosen->reading.roundTrip, chosen->reading.slowRoundTrip,
-        chosen->reading.lossPercent, chosen->reading.receivedMbps);
+    if (const std::optional<play::AutoPicture::Choice>& chosen = services.streamState.chosen())
+        logChoice(*chosen);
+}
+
+void StreamDriver::logChoice(const play::AutoPicture::Choice& chosen)
+{
+    log::info("[AUTO] {} at {} fps and {} kbps shown on {} lines, sharpening {}%: {}{}; image {}, steadiness {}, reaction {}; "
+              "{} min known, {:.0f} ms (up to {:.0f}), {:.1f}% lost, {:.1f} Mbps received",
+        play::toString(chosen.picture.resolution), play::toInt(chosen.picture.fps), chosen.picture.bitrate, chosen.screenLines,
+        chosen.sharpening, inWords(chosen.why), chosen.partial ? ", from a picture that hardly moved" : "", chosen.image, chosen.steadiness,
+        chosen.reaction, chosen.minutes, chosen.reading.roundTrip, chosen.reading.slowRoundTrip, chosen.reading.lossPercent,
+        chosen.reading.receivedMbps);
 }
 
 void StreamDriver::keepLearned()
 {
+    // Half an analysis is not worth keeping in place of a whole one.
+    if (analysis.running())
+        return;
     services.store.save();
-    const play::AutoPicture::Choice next = services.autoPicture.choose(services.streamState.profile());
-    log::info("[AUTO] {} after this game: {} at {} kbps: {}, measured {}%", services.autoPicture.enabled() ? "chosen" : "would choose",
-        play::toString(next.picture.resolution), next.picture.bitrate, inWords(next.why), next.progress);
+    picture.measured();
+    if (services.autoPicture.enabled())
+        logChoice(services.autoPicture.choose(services.streamState.profile()));
 }
 
 void StreamDriver::logHealth()
@@ -917,7 +1026,9 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
         couch.model->refresh();
     const bool players = couch.model && host;
     std::optional<play::StreamPicture> lighter;
-    if (offerUntil || diagnostics().networkSuffers())
+    if (analysis.running())
+        offerUntil.reset();
+    else if (offerUntil || diagnostics().networkSuffers())
         lighter = services.streamState.picture().lighter();
     dock.emplace(stage.overlays().show(composition::OverlayLayer::dialog,
         play::ui::StreamDock(
@@ -932,6 +1043,8 @@ void StreamDriver::openDock(std::optional<play::StreamControls::Control> opening
                 .profile = play::shownOn(services.streamState.profile(), screen),
                 .lighter = lighter,
                 .lighterFirst = offerUntil.has_value(),
+                .analysing = analysis.running(),
+                .automatic = services.streamState.chosen().has_value(),
                 .help = &help,
             },
             *this, controlOptions, &picture, &sound, mapping, couch.model, services.strings),
@@ -1028,6 +1141,8 @@ void StreamDriver::finishLeave(bool rest)
 
 void StreamDriver::cancel()
 {
+    analysis.forgetAsking();
+    analysis.giveUp();
     if (!connection && (preparing || discoveryHold || tunnelWait))
     {
         log::info("[ARISA] connection cancelled before the stream started");
@@ -1168,9 +1283,12 @@ void StreamDriver::focusChanged(bool focused)
 void StreamDriver::stop()
 {
     recovery.ended();
+    if (!std::exchange(comesBack, false))
+        analysis.giveUp();
     trouble.reset();
     screenQuestion.reset();
     banner.reset();
+    analysisBanner.reset();
     offerUntil.reset();
     troubleKnown = false;
     if (video == Video::shown)
@@ -1235,6 +1353,8 @@ void StreamDriver::endAttempt()
 
 void StreamDriver::fail(const std::string& text, bool offerReconnect)
 {
+    analysis.forgetAsking();
+    analysis.giveUp();
     const std::size_t split = text.find("\n\n");
     model.ended(ShellModel::Ending{
         .title = split == std::string::npos ? text : text.substr(0, split),
@@ -1334,6 +1454,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
         log::info("[ARISA] the first login PIN was entered; reconnecting once");
         loginPinEntered = false;
         std::optional<libchiaking::AccessCode> typed = std::exchange(typedPin, std::nullopt);
+        comesBack = true;
         stop();
         typedPin = std::move(typed);
         reconnect();
@@ -1343,6 +1464,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
     if (lost && services.networkSettings.autoReconnect() && recovery.restart(Clock::now()))
     {
         log::info("[ARISA] starting the game again, {} left", recovery.restartsLeft());
+        tellCut();
         notifier.notify(services.strings.text("akira/stream/reconnecting"));
         startAgain();
         return;

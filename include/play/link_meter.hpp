@@ -19,6 +19,7 @@ struct LinkWindow {
     double slowRoundTrip = 0.0;
     double lossPercent = 0.0;
     std::uint64_t picturesLost = 0;
+    double decodeMs = 0.0;
     /// The Switch itself could not keep up with the pictures.
     bool overloaded = false;
 };
@@ -28,10 +29,10 @@ class LinkMeter {
 public:
     using Clock = std::chrono::steady_clock;
 
-    static constexpr std::chrono::seconds window{10};
+    static constexpr std::chrono::seconds window{5};
     /// The start of a game says more about the start than about the network.
-    static constexpr std::chrono::seconds grace{15};
-    static constexpr std::size_t leastSamples = 10;
+    static constexpr std::chrono::seconds grace{10};
+    static constexpr std::size_t leastSamples = 6;
     /// Akira was put aside meanwhile, and the numbers of before and after do not belong together.
     static constexpr std::chrono::seconds longestGap{2};
 

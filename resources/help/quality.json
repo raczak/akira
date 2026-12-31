@@ -66,12 +66,12 @@
   },
   "settings/autoPicture": {
     "title": "Automatic picture",
-    "body": "Akira measures the network while you play: data received, ping and its peaks, data lost. It then chooses the resolution, the smoothness and the bitrate that hold without lag.\nEach Wi-Fi, the VPN and each screen are measured apart. A change comes at the next start, never during a game.\nYour own settings are kept, and come back when you turn this off.",
+    "body": "Akira measures the network during a game, for 1 to 3 minutes: data received, ping and its peaks, data lost, and what the Switch keeps up with. It then rates every resolution, smoothness and bitrate, and uses the best balance.\nEach Wi-Fi, the VPN and each screen are measured once. Turned off, your own settings come back; turned on again, the last analysis is used at once.",
     "image": ""
   },
   "settings/autoAgain": {
-    "title": "Measure again",
-    "body": "Forgets what was measured on the last network used this way, and starts over. Useful after changing the router or the internet plan.",
+    "title": "Analyse again",
+    "body": "Plays on your console and measures the network again. Useful after changing the router or the internet plan, or when the network has become better.",
     "image": ""
   }
 }

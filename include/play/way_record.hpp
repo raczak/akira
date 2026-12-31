@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -17,28 +18,33 @@ public:
     /// Days since 1970: enough to tell what has grown old.
     using Day = std::int64_t;
 
-    /// Before a bitrate is trusted: five minutes of play, three of them with the bitrate really used.
-    static constexpr int enoughWindows = 30;
-    static constexpr int enoughLoaded = 18;
-    /// Trouble shows sooner: two minutes.
-    static constexpr int enoughForTrouble = 12;
+    /// Before a bitrate is trusted: a minute, most of it with the bitrate really used.
+    static constexpr int enoughWindows = 12;
+    static constexpr int enoughLoaded = 8;
+    /// Trouble that hardly stops shows within seconds; the rarer it is, the longer it takes to be told from chance.
+    static constexpr int enoughForTrouble = 4;
+    static constexpr int enoughForDoubt = 24;
     static constexpr int leastTroubled = 3;
-    static constexpr double cleanShare = 0.05;
+    static constexpr double hardlyClean = 0.7;
+    static constexpr double oftenTroubled = 0.25;
     static constexpr double troubledShare = 0.12;
     /// Older play fades, so that the record follows the network as it is now.
-    static constexpr int mostWindows = 180;
-    /// A network that once failed gets another chance after this long.
-    static constexpr Day secondChance = 7;
+    static constexpr int mostWindows = 360;
 
-    /// What one bitrate and one resolution went through.
+    /// What one picture went through.
     struct Tally {
         int kbps = 0;
         int height = 0;
+        int fps = 60;
         int windows = 0;
         /// Those in which the bitrate was really used: a still picture proves nothing.
         int loaded = 0;
         int troubled = 0;
         int overloaded = 0;
+        /// The most that came through while all was well, and what came through while it was not, in kilobits per second.
+        int peak = 0;
+        int stuck = 0;
+        double decodeMs = 0.0;
         Day seen = 0;
 
         auto share() const -> double { return windows > 0 ? static_cast<double>(troubled) / windows : 0.0; }
@@ -60,14 +66,22 @@ public:
     };
 
     void add(const LinkWindow& window, Day today);
-    /// Forgets the failures old enough to be tried again.
-    void refresh(Day today);
+    /// The analysis came to its end on this day, with a picture that moved enough for the screen it was for.
+    void conclude(Day today, bool tv, bool moved);
+    /// What was chosen for that screen stays until something speaks against it.
+    void choose(bool tv, const StreamPicture& picture) { chosen[tv ? 1 : 0] = picture; }
+    auto choice(bool tv) const -> const std::optional<StreamPicture>& { return chosen[tv ? 1 : 0]; }
 
     auto tallies() const -> const std::vector<Tally>& { return kept; }
-    auto of(int kbps, int height) const -> std::optional<Tally>;
+    auto of(const StreamPicture& picture) const -> std::optional<Tally>;
     auto reading() const -> const Reading& { return usual; }
     auto minutes() const -> int { return static_cast<int>(played * LinkMeter::window.count() / 60); }
     auto seen() const -> Day { return last; }
+    auto analysed() const -> std::optional<Day> { return done; }
+    /// Whether the analysis went far enough for that screen: what suits a TV also tells about the small one.
+    auto covers(bool tv) const -> bool { return done && (onTv || !tv); }
+    /// Whether the picture stood too still for the analysis to say all it could.
+    auto partial() const -> bool { return still; }
 
     auto written() const -> toml::table;
     static auto read(const toml::table& table) -> WayRecord;
@@ -84,6 +98,10 @@ private:
     double calm = 0.0;
     std::int64_t played = 0;
     Day last = 0;
+    std::optional<Day> done;
+    bool onTv = false;
+    bool still = false;
+    std::array<std::optional<StreamPicture>, 2> chosen;
 };
 
 }

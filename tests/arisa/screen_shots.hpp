@@ -69,6 +69,8 @@ public:
     void reconnect() override {}
     void restart() override {}
     void lighten() override { ++lightened; }
+    void analyse() override {}
+    void stopAnalysis() override {}
     int lightened = 0;
     void resume() override {}
     void leave(bool) override {}

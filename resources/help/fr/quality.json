@@ -66,12 +66,12 @@
   },
   "settings/autoPicture": {
     "title": "Réglage automatique",
-    "body": "Akira mesure le réseau pendant que vous jouez : débit reçu, ping et ses pics, données perdues. Il choisit ensuite la définition, la fluidité et le débit qui tiennent sans retard.\nChaque Wi-Fi, le VPN et chaque écran sont suivis à part. Un changement arrive au lancement suivant, jamais en pleine partie.\nVos propres réglages sont gardés et reviennent si vous désactivez ce mode.",
+    "body": "Akira mesure le réseau pendant une partie, 1 à 3 minutes : débit reçu, ping et ses pics, données perdues, et ce que la Switch arrive à suivre. Il note ensuite chaque combinaison de définition, fluidité et débit, et utilise le meilleur équilibre.\nChaque Wi-Fi, le VPN et chaque écran sont mesurés une fois. Désactivé, vos réglages reviennent ; réactivé, la dernière analyse sert aussitôt.",
     "image": ""
   },
   "settings/autoAgain": {
-    "title": "Recommencer la mesure",
-    "body": "Oublie les mesures du dernier réseau utilisé de cette façon et repart de zéro. Utile après un changement de box ou d’abonnement.",
+    "title": "Refaire l’analyse",
+    "body": "Lance une partie sur votre console et mesure de nouveau le réseau. Utile après un changement de box ou d’abonnement, ou si le réseau s’est amélioré.",
     "image": ""
   }
 }

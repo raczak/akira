@@ -35,6 +35,7 @@
 #include "play/stream_launcher.hpp"
 #include "play/ui/connecting_screen.hpp"
 #include "play/couch_table.hpp"
+#include "play/analysis_run.hpp"
 #include "play/link_meter.hpp"
 #include "play/menu_hold.hpp"
 #include "play/ui/menu_hold_hint.hpp"
@@ -94,6 +95,11 @@ public:
     void reconnect() override;
     void restart() override;
     void lighten() override;
+    void analyse() override;
+    void stopAnalysis() override;
+    /// The next game measures the network.
+    void askAnalysis() { analysis.ask(); }
+    void forgetAnalysis() { analysis.forgetAsking(); }
     void resume() override;
     void leave(bool rest) override;
     void goHome() override;
@@ -151,6 +157,13 @@ private:
     void screenAnswered(bool change);
     void followBatteries();
     void showBanner();
+    auto bannerOver(const play::ui::GameNotice::Shown& told) -> ::arisa::runtime::OverlayHandle;
+    /// Tells how the analysis goes, and asks the console for another picture when it is time.
+    void followAnalysis();
+    /// The game was cut off while the way to it still stood.
+    void tellCut();
+    /// The analysis came to its end: keeps it and says in the log what was weighed.
+    void analysed();
     /// Whether something already has the player's attention over the game.
     auto busy() const -> bool;
     void begin(consoles::Host& host);
@@ -179,6 +192,7 @@ private:
     void followPads();
     void logHealth();
     void logChoice();
+    void logChoice(const play::AutoPicture::Choice& chosen);
     void keepLearned();
     void showHold(float progress);
     void openDock(std::optional<play::StreamControls::Control> opening = std::nullopt);
@@ -224,6 +238,10 @@ private:
     play::GameRecovery recovery;
     play::WeakLink weakLink;
     play::LinkMeter linkMeter;
+    play::AnalysisRun analysis;
+    /// The game is only put aside to be started again, so that the analysis goes on.
+    bool comesBack = false;
+    bool cutTold = false;
     Clock::time_point linkAt{};
     std::optional<Clock::time_point> offerUntil;
     play::BatteryWatch batteries;
@@ -234,6 +252,7 @@ private:
     bool troubleKnown = false;
     play::ui::GameNotice::Shown notice;
     play::ui::GameNotice::Shown screenNotice;
+    play::ui::GameNotice::Shown analysisNotice;
     play::ConnectFlow::Notice loggedNotice = play::ConnectFlow::Notice::None;
     std::shared_ptr<play::Connection> connection;
     std::optional<BackgroundWork::Pause> backgroundPause;
@@ -268,6 +287,7 @@ private:
     std::optional<::arisa::runtime::OverlayHandle> trouble;
     std::optional<::arisa::runtime::OverlayHandle> screenQuestion;
     std::optional<::arisa::runtime::OverlayHandle> banner;
+    std::optional<::arisa::runtime::OverlayHandle> analysisBanner;
 };
 
 }

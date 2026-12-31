@@ -48,6 +48,8 @@ public:
     void refresh();
     void lookUpAccount();
     void streamEnded();
+    /// Plays on the console last played on, or else on the first one that can be. False when there is none.
+    auto playUsual() -> bool;
 
     void primary(const std::string& catalogName) override;
 
@@ -107,6 +109,8 @@ private:
     SetUp setUp;
     Retry retry;
     RecentTitles titles;
+    /// The console last played on since the start.
+    std::string usual;
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
 };
 

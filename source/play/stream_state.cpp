@@ -20,7 +20,7 @@ void StreamState::setProfile(StreamProfile value)
     if (routeOf(value) != routeOf(activeProfile))
         lighter.reset();
     activeProfile = value;
-    tuned = automatic.enabled() ? std::optional(automatic.choose(value)) : std::nullopt;
+    tuned = automatic.enabled() ? std::optional(automatic.asked(value)) : std::nullopt;
 }
 
 auto StreamState::picture() const -> StreamPicture
@@ -32,7 +32,7 @@ auto StreamState::picture() const -> StreamPicture
 
 auto StreamState::wanted(StreamProfile value) const -> StreamPicture
 {
-    return automatic.enabled() ? automatic.choose(value).picture : stream.picture(value);
+    return automatic.enabled() ? automatic.asked(value).picture : stream.picture(value);
 }
 
 bool StreamState::easuEnabled() const
@@ -51,12 +51,12 @@ int StreamState::easuTargetHeight() const
 
 bool StreamState::rcasEnabled() const
 {
-    return tuned ? easuEnabled() : stream.rcasEnabled();
+    return tuned ? tuned->sharpening > 0 : stream.rcasEnabled();
 }
 
 float StreamState::rcasSharpness() const
 {
-    return tuned ? tunedSharpness : stream.rcasSharpness();
+    return tuned ? StreamSettings::sharpnessOf(tuned->sharpening) : stream.rcasSharpness();
 }
 
 }

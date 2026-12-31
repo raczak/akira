@@ -17,6 +17,9 @@ public:
     virtual void restart() = 0;
     /// Plays on with a picture that asks less of the network, for this game only.
     virtual void lighten() = 0;
+    /// Starts again to measure the network and find the best picture for it.
+    virtual void analyse() = 0;
+    virtual void stopAnalysis() = 0;
     virtual void resume() = 0;
     virtual void leave(bool rest) = 0;
     virtual void goHome() = 0;

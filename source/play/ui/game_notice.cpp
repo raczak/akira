@@ -32,7 +32,7 @@ auto GameBanner::body(composition::Context& context) const -> composition::Eleme
     composition::Element mark = told.working
         ? composition::Element(controls::ProgressView()).frame({ .width = 26.0F, .height = 26.0F })
         : composition::Element(components::Image(components::Image::SystemName{ told.symbol }).font(theme::Font::system(26.0F)))
-              .foreground_style(theme::ColourRole::orange);
+              .foreground_style(told.good ? theme::ColourRole::green : theme::ColourRole::orange);
     std::vector<composition::Element> lines;
     lines.push_back(components::Text(told.title).font(theme::Font::headline).line_limit(1));
     if (!told.detail.empty())
@@ -40,6 +40,8 @@ auto GameBanner::body(composition::Context& context) const -> composition::Eleme
                             .font(theme::Font::subheadline.monospaced_digit())
                             .foreground_style(theme::ColourRole::secondary_label)
                             .line_limit(2));
+    if (told.progress)
+        lines.push_back(composition::Element(controls::ProgressView(*told.progress / 100.0)).frame({ .width = progressWidth }));
     composition::Element strip = components::HStack(components::HStackOptions{ .spacing = theme::Space{ 16.0F } }, std::move(mark),
         components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading, .spacing = theme::Space{ 3.0F } },
             std::move(lines))

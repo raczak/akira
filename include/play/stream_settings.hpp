@@ -80,6 +80,8 @@ public:
     void setRcasEnabled(bool enabled) { rcas = enabled; }
     float rcasSharpness() const { return sharpness; }
     void setRcasSharpness(float value) { sharpness = value; }
+    /// What the renderers go by: the stronger, the lower.
+    static auto sharpnessOf(int percent) -> float;
     int rcasStrength() const;
     void setRcasStrength(int percent);
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,10 @@ struct GameNotice {
     std::string symbol;
     /// Whether Akira is busy with it, which shows as a turning wheel instead.
     bool working = false;
+    /// How far along it is, in percent.
+    std::optional<int> progress;
+    /// Good news, in green.
+    bool good = false;
 
     friend bool operator==(const GameNotice&, const GameNotice&) = default;
 
@@ -30,6 +35,7 @@ struct GameNotice {
 class GameBanner final : public ::arisa::composition::Component {
 public:
     static constexpr float textWidth = 540.0F;
+    static constexpr float progressWidth = 320.0F;
     static constexpr float top = 24.0F;
     static constexpr float scrimOpacity = 0.88F;
 

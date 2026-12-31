@@ -90,6 +90,7 @@
 #include "play/ui/stats_board.hpp"
 #include "play/ui/diagnostics_overlay.hpp"
 #include "play/ui/menu_hold_hint.hpp"
+#include "play/ui/analysis_words.hpp"
 #include "play/ui/game_notice.hpp"
 #include "play/ui/stream_dock.hpp"
 #include "play/stats_hud_placement.hpp"
@@ -152,6 +153,10 @@ public:
     void reconnect() override {}
     void restart() override {}
     void lighten() override { ++lightened; }
+    void analyse() override { ++analyses; }
+    void stopAnalysis() override { ++analysesStopped; }
+    int analyses = 0;
+    int analysesStopped = 0;
     int lightened = 0;
     void resume() override { ++resumes; }
     void leave(bool rest) override { rests.push_back(rest); }
@@ -682,6 +687,8 @@ public:
                     .homeOffered = true,
                     .diagnostics = {},
                     .profile = akira::play::StreamProfile::Local,
+                    .analysing = analysing,
+                    .automatic = automaticInUse,
                     .help = &help,
                 },
                 streamCommands, controls, &picture, &sound, mapping, nullptr, *strings));
@@ -1020,22 +1027,21 @@ public:
     auto consoleCommands() -> QuietConsoles& { return consoles; }
     auto streamControls() -> QuietStream& { return streamCommands; }
     auto automaticPicture() -> akira::play::AutoPicture& { return automatic; }
-    /// Plays pretended games over a network that carries so much.
-    void played(akira::play::StreamProfile way, double carries, int games, int minutes = 20, double hiccups = 0.0)
+    /// Analyses a pretended network that carries so much, as a game would.
+    void measured(akira::play::StreamProfile way, double carries, double hiccups = 0.0, double motion = 0.92)
     {
-        for (int game = 0; game < games; ++game)
+        automatic.enter(way, "home");
+        akira::play::PictureAnalysis analysis(automatic, way);
+        for (int each = 0; each < 200 && !analysis.done(); ++each)
         {
-            automatic.enter(way, "home");
-            const akira::play::StreamPicture asked = automatic.choose(way).picture;
-            const double wanted = asked.bitrate / 1000.0 * 0.92;
-            for (int each = 0; each < minutes * 6; ++each)
-            {
-                const bool wrong = wanted > carries || (hiccups > 0.0 && each % static_cast<int>(1.0 / hiccups) == 0);
-                automatic.learn(akira::play::LinkWindow{ .picture = asked, .receivedMbps = std::min(wanted, carries),
-                    .roundTrip = 38.0, .slowRoundTrip = wrong ? 121.0 : 52.0, .lossPercent = wrong ? 3.4 : 0.1,
-                    .picturesLost = wrong ? 8U : 0U });
-            }
+            const akira::play::StreamPicture asked = analysis.picture();
+            const double wanted = asked.bitrate / 1000.0 * motion;
+            const bool wrong = wanted > carries || (hiccups > 0.0 && each % static_cast<int>(1.0 / hiccups) == 0);
+            static_cast<void>(analysis.learn(akira::play::LinkWindow{ .picture = asked, .receivedMbps = std::min(wanted, carries),
+                .roundTrip = 38.0, .slowRoundTrip = wrong ? 121.0 : 52.0, .lossPercent = wrong ? 3.4 : 0.1,
+                .picturesLost = wrong ? 8U : 0U, .decodeMs = 5.0 }));
         }
+        picture.measured();
     }
     auto pictureOptions() -> akira::settings::ui::PictureOptions& { return picture; }
     auto soundOptions() -> akira::settings::ui::SoundOptions& { return sound; }
@@ -1050,6 +1056,8 @@ public:
     ShellModel model;
     Notices notices;
     ConsoleShelf shelf;
+    bool analysing = false;
+    bool automaticInUse = false;
 
     auto introspection() -> const runtime::Introspection& { return application->introspection(); }
 
@@ -1504,13 +1512,15 @@ TEST(arisa_picture_settings_say_what_a_choice_gives)
 TEST(arisa_automatic_picture_says_what_it_chose_and_why)
 {
     using akira::play::StreamProfile;
-    struct Case { const char* name; double carries; int games; int minutes; double hiccups; };
-    for (const Case& each : { Case{ "start", 30.0, 0, 0, 0.0 }, Case{ "learning", 30.0, 1, 3, 0.0 }, Case{ "best", 30.0, 6, 20, 0.0 },
-             Case{ "limit", 8.0, 6, 20, 0.0 }, Case{ "unsteady", 30.0, 8, 20, 0.34 } })
+    struct Case { const char* name; double carries; double hiccups; double motion; };
+    for (const Case& each : { Case{ "start", 0.0, 0.0, 0.0 }, Case{ "best", 60.0, 0.0, 0.92 }, Case{ "limit", 6.0, 0.0, 0.92 },
+             Case{ "unsteady", 60.0, 0.34, 0.92 }, Case{ "partial", 60.0, 0.0, 0.2 } })
     {
+        const bool known = each.carries > 0.0;
         Shots shots;
         shots.speak("fr");
-        shots.played(StreamProfile::Local, each.carries, each.games, each.minutes, each.hiccups);
+        if (known)
+            shots.measured(StreamProfile::Local, each.carries, each.hiccups, each.motion);
         shots.pictureOptions().setAutomatic(true);
         shots.model.ready();
         shots.showHouse();
@@ -1519,9 +1529,69 @@ TEST(arisa_automatic_picture_says_what_it_chose_and_why)
         REQUIRE(shots.settingsTab(2));
         CHECK(shots.shows("picture.auto.why"));
         CHECK(!shots.shows("picture.bitrate"));
-        CHECK(shots.shows("picture.auto.ping") == (each.games > 0));
+        CHECK(shots.shows("picture.auto.analyse"));
+        CHECK(shots.shows("picture.auto.yours"));
+        CHECK(shots.shows("picture.auto.picture") == known);
+        CHECK(shots.shows("picture.auto.balance") == known);
         CHECK(shots.write(std::string("auto_") + each.name));
     }
+}
+
+TEST(arisa_automatic_picture_never_measured_says_so_and_changes_nothing)
+{
+    using akira::play::StreamProfile;
+    Shots shots;
+    shots.speak("fr");
+    int started = 0;
+    shots.pictureOptions().analyseWith([&started] { ++started; });
+    shots.model.ready();
+    shots.showHouse();
+    shots.model.showSettings(true);
+    REQUIRE(shots.start(shots.shell()));
+    REQUIRE(shots.settingsTab(2));
+    const auto own = shots.pictureOptions().profile(StreamProfile::Local);
+    REQUIRE(shots.reach("picture.auto"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    REQUIRE(shots.settle());
+    CHECK(!shots.pictureOptions().choice(StreamProfile::Local).known());
+    CHECK(shots.pictureOptions().profile(StreamProfile::Local) == own);
+    REQUIRE(shots.reach("picture.auto.analyse"));
+    CHECK(shots.write("auto_analyse"));
+    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+    CHECK_EQ(started, 1);
+}
+
+TEST(arisa_analysis_tells_how_far_it_is_over_the_game)
+{
+    using akira::play::AnalysisRun;
+    using Phase = AnalysisRun::Told::Phase;
+    Shots shots;
+    shots.measured(akira::play::StreamProfile::Local, 6.0);
+    const auto chosen = shots.automaticPicture().choose(akira::play::StreamProfile::Local);
+    struct Case { const char* name; AnalysisRun::Told told; };
+    const std::array cases{
+        Case{ "measuring", { .phase = Phase::Measuring, .progress = { .percent = 35, .attempt = 1, .left = std::chrono::seconds(45) } } },
+        Case{ "still", { .phase = Phase::Measuring, .progress = { .percent = 35, .attempt = 2, .left = std::chrono::seconds(45), .still = true } } },
+        Case{ "changing", { .phase = Phase::Changing, .left = std::chrono::seconds(5), .choice = chosen } },
+        Case{ "applying", { .phase = Phase::Applying, .left = std::chrono::seconds(5), .choice = chosen } },
+        Case{ "outcome", { .phase = Phase::Outcome, .choice = chosen } } };
+    for (const char* language : { "fr", "en", "pt", "zh-Hans", "zh-Hant" })
+        for (const Case& each : cases)
+        {
+            Shots over;
+            over.speak(language);
+            akira::play::ui::GameNotice::Shown told;
+            told.set(akira::play::ui::AnalysisWords(each.told, over.text()).notice());
+            REQUIRE(over.start(components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::top }, Shots::video(),
+                akira::play::ui::GameBanner(told))));
+            if (language == std::string_view("fr"))
+                CHECK(over.write(std::string("analysis_") + each.name));
+            const std::optional<composition::Rect> strip = over.areaOf("game-banner");
+            REQUIRE(strip.has_value());
+            CHECK(strip->x >= 0.0F);
+            CHECK(strip->x + strip->width <= 1280.0F);
+            CHECK(strip->y + strip->height < 200.0F);
+        }
 }
 
 TEST(arisa_turning_the_automatic_picture_off_brings_back_every_choice)
@@ -1535,9 +1605,9 @@ TEST(arisa_turning_the_automatic_picture_off_brings_back_every_choice)
     edit.chooseFps(StreamProfile::Vpn, akira::play::VideoFps::Fps30);
     edit.setRcas(true);
     edit.setRcasStrength(35);
+    shots.measured(StreamProfile::Local, 6.0);
     const auto before = edit.view().get();
     const std::array stored{ shots.streamSettings().picture(StreamProfile::Local), shots.streamSettings().picture(StreamProfile::Vpn) };
-    shots.played(StreamProfile::Local, 8.0, 3);
     shots.model.ready();
     shots.showHouse();
     shots.model.showSettings(true);
@@ -1561,7 +1631,9 @@ TEST(arisa_automatic_picture_is_reached_with_the_pad)
 {
     Shots shots;
     shots.speak("fr");
-    shots.played(akira::play::StreamProfile::Local, 8.0, 4);
+    shots.measured(akira::play::StreamProfile::Local, 6.0);
+    int started = 0;
+    shots.pictureOptions().analyseWith([&started] { ++started; });
     shots.streamSettings().setDitheringEnabled(true);
     shots.pictureOptions().setAutomatic(true);
     shots.model.ready();
@@ -1574,35 +1646,86 @@ TEST(arisa_automatic_picture_is_reached_with_the_pad)
         std::printf("      steps over %s\n", row.c_str());
         CHECK(false);
     }
-    REQUIRE(shots.reach("picture.auto.again"));
+    REQUIRE(shots.reach("picture.auto.analyse"));
     CHECK(shots.write("auto_again"));
     REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
-    CHECK_EQ(shots.automaticPicture().choose(akira::play::StreamProfile::Local).minutes, 0);
-    REQUIRE(shots.settle());
-    CHECK(!shots.shows("picture.auto.again"));
+    CHECK_EQ(started, 1);
+    // The last analysis is worth something until the next one is done.
+    CHECK(shots.pictureOptions().choice(akira::play::StreamProfile::Local).known());
 }
 
 TEST(arisa_menu_over_a_game_leaves_the_picture_to_akira)
 {
-    Shots shots;
-    shots.speak("fr");
-    shots.played(akira::play::StreamProfile::Local, 8.0, 4);
-    REQUIRE(shots.start(shots.streamDock()));
-    REQUIRE(shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1)));
-    CHECK(shots.shows("stream-dock.auto"));
-    for (int step = 0; step < 14 && !shots.focusedWithin("stream-dock.auto"); ++step)
-        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_up }));
-    REQUIRE(shots.focusedWithin("stream-dock.auto"));
-    CHECK(shots.write("auto_menu_off"));
-    REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
-    CHECK(shots.pictureOptions().view().get().automatic);
-    REQUIRE(shots.settle());
-    CHECK(shots.shows("stream-dock.auto-why"));
-    CHECK(shots.shows("stream-dock.restart"));
-    CHECK(shots.write("auto_menu_on"));
-    for (int step = 0; step < 14 && !shots.focusedWithin("stream-dock.restart"); ++step)
-        REQUIRE(shots.pad(provider::Buttons{ provider::Button::dpad_down }));
-    REQUIRE(shots.focusedWithin("stream-dock.restart"));
+    const auto open = [](Shots& shots) {
+        shots.speak("fr");
+        return shots.start(shots.streamDock()) && shots.press(structure::DockBar::key_of(structure::DockBar::tab_key, 1));
+    };
+    const auto walk = [](Shots& shots, std::string_view to, provider::Button way) {
+        for (int step = 0; step < 14 && !shots.focusedWithin(to); ++step)
+            if (!shots.pad(provider::Buttons{ way }))
+                return false;
+        return shots.focusedWithin(to);
+    };
+    {
+        Shots shots;
+        shots.measured(akira::play::StreamProfile::Local, 6.0);
+        REQUIRE(open(shots));
+        REQUIRE(walk(shots, "stream-dock.auto", provider::Button::dpad_up));
+        CHECK(shots.write("auto_menu_off"));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+        CHECK(shots.pictureOptions().view().get().automatic);
+        REQUIRE(shots.settle(60));
+        CHECK(shots.shows("stream-dock.auto-why"));
+        // Pressed again right away, it would go back.
+        CHECK(shots.focusedWithin("stream-dock.auto"));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+        REQUIRE(shots.settle(60));
+        CHECK(!shots.pictureOptions().view().get().automatic);
+        CHECK(shots.focusedWithin("stream-dock.auto"));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+        REQUIRE(shots.settle(60));
+        CHECK(shots.pictureOptions().view().get().automatic);
+        const std::optional<composition::Rect> again = shots.areaOf("stream-dock.auto-analyse");
+        const std::optional<composition::Rect> bar = shots.areaOf(structure::DockBar::key_of(structure::DockBar::tab_key, 1));
+        REQUIRE(again && bar);
+        CHECK(again->y + again->height < bar->y);
+        CHECK(shots.shows("stream-dock.restart"));
+        CHECK(shots.write("auto_menu_on"));
+        REQUIRE(walk(shots, "stream-dock.restart", provider::Button::dpad_down));
+        REQUIRE(walk(shots, "stream-dock.auto-analyse", provider::Button::dpad_down));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+        CHECK_EQ(shots.streamControls().analyses, 1);
+    }
+    {
+        Shots shots;
+        shots.pictureOptions().setAutomatic(true);
+        REQUIRE(open(shots));
+        CHECK(!shots.shows("stream-dock.restart"));
+        CHECK(shots.shows("stream-dock.auto-analyse"));
+        REQUIRE(shots.settle(60));
+        CHECK(shots.write("auto_menu_unknown"));
+    }
+    {
+        Shots shots;
+        shots.measured(akira::play::StreamProfile::Local, 6.0);
+        shots.pictureOptions().setAutomatic(true);
+        shots.automaticInUse = true;
+        REQUIRE(open(shots));
+        CHECK(!shots.shows("stream-dock.restart"));
+        CHECK(shots.shows("stream-dock.auto-analyse"));
+        CHECK(shots.write("auto_menu_used"));
+    }
+    {
+        Shots shots;
+        shots.pictureOptions().setAutomatic(true);
+        shots.analysing = true;
+        REQUIRE(open(shots));
+        CHECK(!shots.shows("stream-dock.auto-analyse"));
+        CHECK(shots.write("auto_menu_running"));
+        REQUIRE(walk(shots, "stream-dock.auto-stop", provider::Button::dpad_down));
+        REQUIRE(shots.pad(provider::Buttons{ provider::Button::a }));
+        CHECK_EQ(shots.streamControls().analysesStopped, 1);
+    }
 }
 
 TEST(arisa_menu_over_a_game_explains_the_picture)

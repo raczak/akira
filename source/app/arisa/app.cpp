@@ -18,6 +18,7 @@
 #include "consoles/host.hpp"
 #include "log/log.hpp"
 #include "log/log_files.hpp"
+#include "network/current_network.hpp"
 #include "network/nat_probe.hpp"
 #include "network/nat_report.hpp"
 #include "network/sony_dns_checker.hpp"
@@ -219,6 +220,15 @@ void App::buildScreens()
                 accountModel->welcome(false, accountModel->view().get().entries.empty());
         },
         [this] { tunnelControl->retry(); });
+    picture->analyseWith([this] {
+        driver->askAnalysis();
+        model.showSettings(false);
+        if (consoleOperations->playUsual())
+            return;
+        driver->forgetAnalysis();
+        notices.notify(strings->text("akira/stream/analysis_no_console"));
+    });
+    picture->follow(network::CurrentNetwork::mark());
     BootTrace::stage("arisa pages");
     buildPages();
     parts = ShellScreen::Parts{
@@ -383,8 +393,12 @@ void App::followNetwork(std::chrono::steady_clock::time_point now)
     const std::string before = tunnelControl->localAddress();
     tunnelControl->tick(now, std::chrono::system_clock::now(), driver ? driver->networkUse() : Use::Idle);
     shelf.reached(tunnelControl->view().get().reach);
+    if (tunnelControl->localAddress() == before)
+        return;
+    if (picture)
+        picture->follow(network::CurrentNetwork::mark());
     // The first address is already being looked at since the start.
-    if (tunnelControl->localAddress() != before && std::exchange(networkSeen, true))
+    if (std::exchange(networkSeen, true))
         checkSonyDns();
 }
 

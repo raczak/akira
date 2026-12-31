@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "play/picture_score.hpp"
 #include "play/stream_picture.hpp"
 #include "play/stream_profile.hpp"
 #include "play/way_record.hpp"
@@ -16,26 +17,25 @@ class SettingsStore;
 
 namespace akira::play {
 
-/// Chooses the picture from what the games themselves have shown of the
-/// network. The choices of the player are kept elsewhere and never touched,
-/// so that turning this off brings them back as they were.
+/// Chooses the picture from what was measured of the network. The choices of
+/// the player are kept elsewhere and never touched, so that turning this off
+/// brings them back as they were, and turning it on again brings back what was
+/// measured.
 class AutoPicture final : public settings::Section {
 public:
     using Day = WayRecord::Day;
 
     struct Choice {
         enum class Why {
-            /// Nothing is known yet: a careful start.
-            Starting,
-            /// Being measured.
-            Learning,
-            /// One step more than what is known to hold.
+            /// This way was never measured: nothing can be chosen yet.
+            Unknown,
+            /// Being tried while the analysis runs.
             Trying,
             /// Holds, and there is nothing better for this screen.
             Best,
-            /// Holds, and the network failed with more.
+            /// The best balance under what the network carries.
             NetworkLimit,
-            /// Holds, and the Switch could not keep up with more.
+            /// The best balance under what the Switch keeps up with.
             SwitchLimit,
             /// Fails whatever is asked: the bitrate is not what is wrong.
             Unsteady,
@@ -44,12 +44,21 @@ public:
         StreamPicture picture;
         /// How many lines the screen has, for the picture to be rebuilt to when it has fewer.
         int screenLines = 0;
-        Why why = Why::Starting;
-        /// How far the measure of this picture has come, in percent.
-        int progress = 0;
+        /// How much edges are brought back, in percent.
+        int sharpening = 0;
+        /// From 0 to 100.
+        int image = 0;
+        int steadiness = 0;
+        int reaction = 0;
+        Why why = Why::Unknown;
+        /// The picture stood too still to show all the network can do.
+        bool partial = false;
         WayRecord::Reading reading;
         int minutes = 0;
+        /// How many days ago the analysis was made.
+        std::optional<Day> age;
 
+        auto known() const -> bool { return why != Why::Unknown && why != Why::Trying; }
         auto rebuilt() const -> bool { return toInt(picture.resolution) < screenLines; }
 
         friend bool operator==(const Choice&, const Choice&) = default;
@@ -68,23 +77,35 @@ public:
 
     /// A game is about to start over this network. The same VPN is another way from another Wi-Fi.
     void enter(StreamProfile way, std::string network);
+    /// The route the console was last reached by.
+    auto usualWay() const -> StreamProfile { return usual; }
+    /// The network the settings talk about while no game runs; returns whether it is another one than before.
+    [[nodiscard]] auto look(std::string network) -> bool;
     /// Learns from a game, whether or not the choices are used.
     void learn(const LinkWindow& window);
-    /// Starts measuring this way afresh.
-    void forget(StreamProfile way);
 
+    /// Whether the way about to be used, or just used, still has to be measured for that screen.
+    auto needsAnalysis(StreamProfile profile) const -> bool { return on && !choose(profile).known(); }
     auto choose(StreamProfile profile) const -> Choice;
-    static auto ladder(StreamProfile profile, bool fsr4k) -> std::vector<StreamPicture>;
+    /// What to ask of the console: what is being tried, or what was chosen.
+    auto asked(StreamProfile profile) const -> Choice;
+    /// Every picture this way can be trusted with, the best first.
+    auto ranking(StreamProfile profile) const -> std::vector<PictureScore::Rated>;
 
     /// The day, for tests that cannot wait a week.
     void setToday(std::optional<Day> day) { pretended = day; }
 
 private:
+    friend class PictureAnalysis;
+
     static constexpr std::size_t mostWays = 16;
 
     static auto routeName(StreamProfile way) -> std::string;
-    static auto careful(StreamProfile profile, bool fsr4k) -> int;
+    /// The best picture for what was measured so far, whether or not the analysis came to its end.
+    auto weigh(StreamProfile profile, const WayRecord& known) const -> Choice;
     auto today() const -> Day;
+    /// Settles on one picture for each screen that was measured, so that it does not change from game to game.
+    void keep(StreamProfile way, WayRecord& known) const;
     auto record(StreamProfile way) const -> const WayRecord*;
     void read(const toml::table& config);
 
@@ -96,6 +117,9 @@ private:
     /// The way last used for each route: the one the settings talk about.
     std::map<std::string, std::string> latest;
     std::string current;
+    std::string here;
+    StreamProfile usual = StreamProfile::Local;
+    std::optional<StreamPicture> trial;
     std::optional<Day> pretended;
 };
 

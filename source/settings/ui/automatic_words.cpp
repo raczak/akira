@@ -29,11 +29,12 @@ AutomaticWords::AutomaticWords(play::AutoPicture::Choice choice, const app::Stri
 
 auto AutomaticWords::why() const -> std::string
 {
+    if (choice.known() && choice.partial)
+        return strings->text("akira/settings/auto_partial");
     switch (choice.why)
     {
-        case Why::Starting: return strings->text("akira/settings/auto_starting");
-        case Why::Learning: return strings->format("akira/settings/auto_learning", choice.progress);
-        case Why::Trying: return strings->format("akira/settings/auto_trying", choice.progress);
+        case Why::Unknown: return strings->text("akira/settings/auto_unknown");
+        case Why::Trying: return strings->text("akira/settings/auto_running");
         case Why::Best: break;
         case Why::NetworkLimit: return strings->text("akira/settings/auto_network_limit");
         case Why::SwitchLimit: return strings->text("akira/settings/auto_switch_limit");
@@ -44,8 +45,8 @@ auto AutomaticWords::why() const -> std::string
 
 auto AutomaticWords::note() const -> composition::Element
 {
-    const bool busy = choice.why == Why::Starting || choice.why == Why::Learning || choice.why == Why::Trying;
-    const bool bad = choice.why == Why::Unsteady;
+    const bool busy = !choice.known();
+    const bool bad = choice.why == Why::Unsteady || choice.partial;
     return components::HStack(components::HStackOptions{ .spacing = theme::space::sm },
         components::Image(components::Image::SystemName{ busy ? "info" : bad ? "warning" : "check_circle" })
             .font(theme::Font::body)
@@ -53,29 +54,64 @@ auto AutomaticWords::note() const -> composition::Element
         components::Text(why()).font(theme::Font::footnote).foreground_style(theme::ColourRole::secondary_label));
 }
 
+auto AutomaticWords::described(const play::StreamPicture& picture, int lines) const -> std::string
+{
+    const std::string shown = play::toInt(picture.resolution) < lines
+        ? strings->format("akira/settings/auto_rebuilt", play::toString(picture.resolution), lines)
+        : play::toString(picture.resolution);
+    return strings->format("akira/settings/auto_picture_value", shown, play::toInt(picture.fps),
+        strings->format("akira/settings/mbps", PictureWords::tenths(picture.bitrate / 100, *strings)));
+}
+
+auto AutomaticWords::picture() const -> std::string
+{
+    return described(choice.picture, choice.screenLines);
+}
+
+auto AutomaticWords::balance() const -> std::string
+{
+    return strings->format("akira/settings/auto_balance_value", choice.image, choice.steadiness, choice.reaction);
+}
+
+auto AutomaticWords::when() const -> std::string
+{
+    const play::AutoPicture::Day age = choice.age.value_or(0);
+    if (age <= 0)
+        return strings->format("akira/settings/auto_today", choice.minutes);
+    if (age == 1)
+        return strings->format("akira/settings/auto_yesterday", choice.minutes);
+    return strings->format("akira/settings/auto_days", age, choice.minutes);
+}
+
 auto AutomaticWords::facts() const -> std::vector<Fact>
 {
+    if (!known())
+        return {};
     const auto tenths = [this](double value) { return PictureWords::tenths(static_cast<int>(std::lround(value * 10.0)), *strings); };
-    const auto rate = [&](double mbps) { return strings->format("akira/settings/mbps", tenths(mbps)); };
-    const std::string shown = choice.rebuilt()
-        ? strings->format("akira/settings/auto_rebuilt", play::toString(choice.picture.resolution), choice.screenLines)
-        : play::toString(choice.picture.resolution);
-    std::vector<Fact> facts{ { .key = "picture",
-        .label = strings->text("akira/settings/auto_chosen"),
-        .value = strings->format("akira/settings/auto_picture_value", shown, play::toInt(choice.picture.fps),
-            rate(choice.picture.bitrate / 1000.0)) } };
-    if (!measured())
-        return facts;
+    std::vector<Fact> facts{
+        { .key = "picture", .label = strings->text("akira/settings/auto_chosen"), .value = picture() },
+        { .key = "balance", .label = strings->text("akira/settings/auto_balance"), .value = balance() },
+    };
+    if (choice.sharpening > 0)
+        facts.push_back({ .key = "sharpening", .label = strings->text("akira/settings/auto_sharpening"),
+            .value = strings->format("akira/settings/percent_format", choice.sharpening) });
     const play::WayRecord::Reading& seen = choice.reading;
     if (seen.roundTrip > 0.0)
         facts.push_back({ .key = "ping", .label = strings->text("akira/settings/auto_ping"),
             .value = strings->format("akira/settings/auto_ping_value", std::lround(seen.roundTrip), std::lround(seen.slowRoundTrip)) });
     facts.push_back({ .key = "loss", .label = strings->text("akira/settings/auto_loss"),
         .value = strings->format("akira/settings/percent_format", tenths(seen.lossPercent)) });
-    facts.push_back({ .key = "received", .label = strings->text("akira/settings/auto_received"), .value = rate(seen.receivedMbps) });
-    facts.push_back({ .key = "time", .label = strings->text("akira/settings/auto_time"),
-        .value = strings->format("akira/settings/auto_minutes", choice.minutes) });
+    facts.push_back({ .key = "time", .label = strings->text("akira/settings/auto_when"), .value = when() });
     return facts;
+}
+
+auto AutomaticWords::beside(const play::PictureProfile& own) const -> std::vector<Fact>
+{
+    std::vector<Fact> shown = facts();
+    shown.push_back({ .key = "yours", .label = strings->text("akira/settings/auto_yours"),
+        .value = described(play::StreamPicture{ .resolution = own.resolution(), .fps = own.fps(), .bitrate = own.bitrate() },
+            own.upscaling() ? own.upscaleTarget() : 0) });
+    return shown;
 }
 
 }

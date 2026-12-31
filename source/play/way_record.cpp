@@ -8,12 +8,15 @@ namespace akira::play {
 
 auto WayRecord::Tally::holds() const -> bool
 {
-    return windows >= enoughWindows && loaded >= enoughLoaded && share() <= cleanShare;
+    return windows >= enoughWindows && loaded >= enoughLoaded && share() < troubledShare;
 }
 
 auto WayRecord::Tally::fails() const -> bool
 {
-    return windows >= enoughForTrouble && troubled >= leastTroubled && share() >= troubledShare;
+    const double often = share();
+    return troubled >= leastTroubled
+        && ((windows >= enoughForTrouble && often >= hardlyClean) || (windows >= enoughWindows && often >= oftenTroubled)
+            || (windows >= enoughForDoubt && often >= troubledShare));
 }
 
 auto WayRecord::Tally::tooHeavy() const -> bool
@@ -30,27 +33,32 @@ auto WayRecord::troubled(const LinkWindow& window) const -> bool
 
 void WayRecord::add(const LinkWindow& window, Day today)
 {
-    refresh(today);
     if (window.roundTrip > 0.0)
         // Falls at once, rises slowly: the way itself may have grown longer.
         calm = calm <= 0.0 || window.roundTrip < calm ? window.roundTrip : calm + (window.roundTrip - calm) * 0.02;
 
     const int height = toInt(window.picture.resolution);
     auto tally = std::ranges::find_if(kept, [&](const Tally& each) {
-        return each.kbps == window.picture.bitrate && each.height == height;
+        return each.kbps == window.picture.bitrate && each.height == height && each.fps == toInt(window.picture.fps);
     });
     if (tally == kept.end())
-        tally = kept.insert(kept.end(), Tally{.kbps = window.picture.bitrate, .height = height});
+        tally = kept.insert(kept.end(), Tally{.kbps = window.picture.bitrate, .height = height, .fps = toInt(window.picture.fps)});
     if (tally->windows >= mostWindows)
         for (int Tally::* count : {&Tally::windows, &Tally::loaded, &Tally::troubled, &Tally::overloaded})
             (*tally).*count /= 2;
     ++tally->windows;
     if (window.receivedMbps * 1000.0 >= 0.6 * window.picture.bitrate)
         ++tally->loaded;
-    if (troubled(window))
+    const int received = static_cast<int>(std::lround(window.receivedMbps * 1000.0));
+    if (troubled(window)) {
         ++tally->troubled;
+        tally->stuck += (received - tally->stuck) / tally->troubled;
+    } else
+        tally->peak = std::max(tally->peak, received);
     if (window.overloaded)
         ++tally->overloaded;
+    if (window.decodeMs > 0.0)
+        tally->decodeMs = tally->decodeMs <= 0.0 ? window.decodeMs : tally->decodeMs + (window.decodeMs - tally->decodeMs) * 0.1;
     tally->seen = today;
 
     // The newest proof wins over an older one that says the contrary.
@@ -72,14 +80,18 @@ void WayRecord::add(const LinkWindow& window, Day today)
     last = today;
 }
 
-void WayRecord::refresh(Day today)
+void WayRecord::conclude(Day today, bool tv, bool moved)
 {
-    std::erase_if(kept, [today](const Tally& each) { return each.fails() && today - each.seen >= secondChance; });
+    done = today;
+    onTv = tv;
+    still = !moved;
 }
 
-auto WayRecord::of(int kbps, int height) const -> std::optional<Tally>
+auto WayRecord::of(const StreamPicture& picture) const -> std::optional<Tally>
 {
-    const auto found = std::ranges::find_if(kept, [&](const Tally& each) { return each.kbps == kbps && each.height == height; });
+    const auto found = std::ranges::find_if(kept, [&](const Tally& each) {
+        return each.kbps == picture.bitrate && each.height == toInt(picture.resolution) && each.fps == toInt(picture.fps);
+    });
     return found == kept.end() ? std::nullopt : std::optional(*found);
 }
 
@@ -87,8 +99,9 @@ auto WayRecord::written() const -> toml::table
 {
     toml::array rows;
     for (const Tally& each : kept)
-        rows.push_back(toml::array{each.kbps, each.height, each.windows, each.loaded, each.troubled, each.overloaded, each.seen});
-    return toml::table{
+        rows.push_back(toml::array{each.kbps, each.height, each.fps, each.windows, each.loaded, each.troubled, each.overloaded,
+            each.peak, each.stuck, std::lround(each.decodeMs * 10.0), each.seen});
+    toml::table table{
         {"round_trip", usual.roundTrip},
         {"slow_round_trip", usual.slowRoundTrip},
         {"loss", usual.lossPercent},
@@ -98,6 +111,15 @@ auto WayRecord::written() const -> toml::table
         {"seen", last},
         {"tallies", std::move(rows)},
     };
+    if (done) {
+        table.insert("analysed", *done);
+        table.insert("on_tv", onTv);
+        table.insert("still", still);
+        for (const bool tv : {false, true})
+            if (const auto& picture = choice(tv))
+                table.insert(tv ? "chosen_tv" : "chosen", toml::array{toInt(picture->resolution), toInt(picture->fps), picture->bitrate});
+    }
+    return table;
 }
 
 auto WayRecord::read(const toml::table& table) -> WayRecord
@@ -113,19 +135,29 @@ auto WayRecord::read(const toml::table& table) -> WayRecord
     record.calm = number("calm");
     record.played = std::max<std::int64_t>(0, table["windows"].value_or(std::int64_t{0}));
     record.last = table["seen"].value_or(std::int64_t{0});
+    record.done = table["analysed"].value<std::int64_t>();
+    record.onTv = table["on_tv"].value_or(false);
+    record.still = table["still"].value_or(false);
+    for (const bool tv : {false, true})
+        if (const toml::array* kept = table[tv ? "chosen_tv" : "chosen"].as_array(); kept && kept->size() == 3)
+            record.choose(tv, StreamPicture{.resolution = resolutionFromHeight(static_cast<int>((*kept)[0].value_or(720))),
+                .fps = (*kept)[1].value_or(60) > 30 ? VideoFps::Fps60 : VideoFps::Fps30,
+                .bitrate = std::clamp((*kept)[2].value_or(6000), 2000, 25000)});
     if (const toml::array* rows = table["tallies"].as_array())
         for (const toml::node& row : *rows) {
             const toml::array* cells = row.as_array();
-            if (!cells || cells->size() != 7)
+            if (!cells || cells->size() != 11)
                 continue;
-            const auto cell = [cells](std::size_t at) { return (*cells)[at].value_or(std::int64_t{0}); };
-            const auto count = [&cell](std::size_t at) { return static_cast<int>(std::clamp<std::int64_t>(cell(at), 0, mostWindows)); };
-            if (cell(0) <= 0 || cell(0) > 200000 || cell(1) <= 0 || cell(1) > 4320)
-                continue;
-            const int windows = count(2);
-            record.kept.push_back(Tally{.kbps = static_cast<int>(cell(0)), .height = static_cast<int>(cell(1)), .windows = windows,
-                .loaded = std::min(windows, count(3)), .troubled = std::min(windows, count(4)),
-                .overloaded = std::min(windows, count(5)), .seen = cell(6)});
+            const auto cell = [cells](std::size_t at, std::int64_t most) {
+                return static_cast<int>(std::clamp<std::int64_t>((*cells)[at].value_or(std::int64_t{0}), 0, most));
+            };
+            constexpr int mostKbps = 200000;
+            const Tally tally{.kbps = cell(0, mostKbps), .height = cell(1, 4320), .fps = cell(2, 120), .windows = cell(3, mostWindows),
+                .loaded = std::min(cell(3, mostWindows), cell(4, mostWindows)), .troubled = std::min(cell(3, mostWindows), cell(5, mostWindows)),
+                .overloaded = std::min(cell(3, mostWindows), cell(6, mostWindows)), .peak = cell(7, mostKbps), .stuck = cell(8, mostKbps),
+                .decodeMs = cell(9, 10000) / 10.0, .seen = (*cells)[10].value_or(std::int64_t{0})};
+            if (tally.kbps > 0 && tally.height > 0 && tally.fps > 0)
+                record.kept.push_back(tally);
         }
     return record;
 }

@@ -49,11 +49,22 @@ void PictureOptions::setAutomatic(bool enabled)
     save();
 }
 
-void PictureOptions::measureAgain(play::StreamProfile way)
+void PictureOptions::analyse()
 {
-    automatic.forget(way);
-    state.update([](Values& values) { ++values.cleared; });
-    save();
+    setAutomatic(true);
+    if (analysis)
+        analysis();
+}
+
+void PictureOptions::follow(std::string network)
+{
+    if (automatic.look(std::move(network)))
+        measured();
+}
+
+void PictureOptions::measured()
+{
+    state.update([](Values& values) { ++values.measures; });
 }
 
 void PictureOptions::chooseResolution(play::StreamProfile chosen, play::VideoResolution resolution)

@@ -55,6 +55,7 @@ auto LinkMeter::closed(const StreamStats& last) const -> LinkWindow
         .slowRoundTrip = ranked(trips, 0.9),
         .lossPercent = loss / count,
         .picturesLost = grown(last.network_frames_lost, lostBefore),
+        .decodeMs = decoding / count,
         .overloaded = decoding / count > budget || drops * 50 > pictures,
     };
 }

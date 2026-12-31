@@ -199,6 +199,24 @@ void ConsoleOperations::primary(const std::string& catalogName)
     }
 }
 
+auto ConsoleOperations::playUsual() -> bool
+{
+    using Action = ConsoleEntry::Action;
+    const std::vector<ConsoleShelf::Card>& cards = shelf.view().get().cards;
+    const auto playable = [](const ConsoleShelf::Card& card) { return card.action == Action::Connect || card.action == Action::Wake; };
+    auto card = std::ranges::find_if(cards, [this, &playable](const ConsoleShelf::Card& each) {
+        return playable(each) && (each.catalogName == usual || each.target == usual);
+    });
+    if (card == cards.end())
+        card = std::ranges::find_if(cards, playable);
+    if (card == cards.end())
+        return false;
+    // The card goes away while the console is being played on.
+    const std::string name = card->target.empty() ? card->catalogName : card->target;
+    primary(name);
+    return true;
+}
+
 void ConsoleOperations::chooseRoute(const std::string& catalogName, ConsoleEntry::Route route)
 {
     shelf.chooseRoute(catalogName, route);
@@ -208,6 +226,7 @@ void ConsoleOperations::chooseRoute(const std::string& catalogName, ConsoleEntry
 void ConsoleOperations::play(Host& target)
 {
     log::info("[CONSOLES] play on {}", target.getHostName());
+    usual = target.getHostName();
     recent.landed();
     if (services.developer.loadingPreview())
     {
