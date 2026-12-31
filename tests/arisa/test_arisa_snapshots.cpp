@@ -1082,8 +1082,8 @@ private:
         for (const char* folder : { "ps5", "buttons" })
             for (const auto& entry : std::filesystem::directory_iterator(resources / "img" / folder))
                 add("img/" + std::string(folder) + "/" + entry.path().filename().string(), entry.path());
-        add("strings/en.toml", resources / "strings" / "en.toml");
-        add("strings/fr.toml", resources / "strings" / "fr.toml");
+        for (const std::string language : { "en", "fr", "pt", "zh-Hans", "zh-Hant" })
+            add("strings/" + language + ".toml", resources / "strings" / (language + ".toml"));
     }
 
     void seedLogs()
