@@ -14,6 +14,7 @@
 #include <arisa/composition/state_key.hpp>
 
 #include "app/strings.hpp"
+#include "play/come_back.hpp"
 #include "play/connect_flow.hpp"
 #include "play/ui/stream_commands.hpp"
 
@@ -48,6 +49,7 @@ public:
     static constexpr float stripBottom = 34.0F;
     static constexpr float stripHeight = 56.0F;
     static constexpr float stripDetailWidth = 340.0F;
+    static constexpr float stripPromiseWidth = 470.0F;
     static constexpr std::chrono::seconds artDwell{ 5 };
     static constexpr double artFade = 1.2;
     static constexpr ::arisa::composition::StateKey<int> artShown{ "connecting-art-shown", 0 };
@@ -70,6 +72,12 @@ public:
         std::string details;
         bool stages = true;
         std::vector<std::string> log;
+        /// In place of the start of a game, for one that comes back.
+        std::string title;
+        /// Tells the player what happens without them.
+        std::string promise;
+        /// Whether the way out is offered yet.
+        bool stoppable = true;
 
         friend bool operator==(const Progress&, const Progress&) = default;
     };
@@ -81,9 +89,15 @@ public:
     auto body(::arisa::composition::Context& context) const -> ::arisa::composition::Element override;
 
     static auto progressOf(const ConnectFlow::Ring& ring, std::string console, const app::Strings& strings) -> Progress;
+    /// The same for a game that was running and comes back by itself.
+    static auto progressOf(const ComeBack& back, const ConnectFlow& flow, std::string console, const app::Strings& strings,
+        ConnectFlow::Clock::time_point now = ConnectFlow::Clock::now()) -> Progress;
     static auto capsule(int index, int step) -> Capsule;
 
 private:
+    auto title() const -> std::string;
+    auto stopLabel() const -> std::string;
+    auto promised() const -> ::arisa::composition::Element;
     auto bar() const -> ::arisa::composition::Element;
     auto operation() const -> ::arisa::composition::Element;
     auto stagesShown() const -> ::arisa::composition::Element;

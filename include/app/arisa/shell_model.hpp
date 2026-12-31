@@ -56,6 +56,8 @@ public:
     void ready();
     void restricted();
     void connecting(std::string console);
+    /// Straight to the connection with what is said about it: a game that comes back never shows the home screen.
+    void connecting(play::ui::ConnectingScreen::Progress progress);
     void stage(play::ui::ConnectingScreen::Progress progress);
     void streaming();
     void home();

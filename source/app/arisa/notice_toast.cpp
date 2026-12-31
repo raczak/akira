@@ -26,11 +26,11 @@ auto NoticeToast::attach(composition::Element content, Notices& notices, Place p
             if (!value && place != Place::Covered)
                 held->clear();
         });
-    composition::ToastOptions placement{ .alignment = composition::Alignment::top };
+    composition::ToastOptions placement{ .alignment = place == Place::Connecting || place == Place::Game ? composition::Alignment::bottom : composition::Alignment::top };
     if (place == Place::Game)
         placement.tint = theme::ColourValue(theme::ColourRole::orange).opacity(streamingOpacity);
     return std::move(content).toast(std::move(shown), std::chrono::seconds{ 3 }, placement,
-        [](const Notices::Notice& notice) { return components::Text(notice.text).font(theme::Font::subheadline); });
+        [](const Notices::Notice& notice) { return composition::Element(components::Text(notice.text).font(theme::Font::subheadline)).id(composition::ElementKey{ "notice" }); });
 }
 
 }

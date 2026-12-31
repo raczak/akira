@@ -62,6 +62,7 @@ ARISA_TEST_MODELS   = $(CURDIR)/source/log/log.cpp \
                       $(CURDIR)/source/consoles/console_list.cpp \
                       $(CURDIR)/source/consoles/debug_consoles.cpp \
                       $(CURDIR)/source/play/connect_flow.cpp \
+                      $(CURDIR)/source/play/come_back.cpp \
                       $(CURDIR)/source/play/connect_failure.cpp \
                       $(CURDIR)/source/play/connect_words.cpp \
                       $(CURDIR)/source/play/connect_timeline.cpp \
@@ -234,6 +235,7 @@ TEST_SRC     := $(wildcard $(CURDIR)/tests/*.cpp) \
                 $(CURDIR)/source/play/connect_words.cpp \
                 $(CURDIR)/source/play/connect_timeline.cpp \
                 $(CURDIR)/source/play/connect_flow.cpp \
+                $(CURDIR)/source/play/come_back.cpp \
                 $(CURDIR)/source/play/game_recovery.cpp \
                 $(CURDIR)/source/play/weak_link.cpp \
                 $(CURDIR)/source/play/link_meter.cpp \

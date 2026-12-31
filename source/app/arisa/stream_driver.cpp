@@ -141,6 +141,7 @@ void StreamDriver::prepare(const consoles::Host& target, std::string activity)
     if (connection || picker || fileLogQuestion || tunnelWait)
         return;
     preparing = target.getHostName();
+    notifier.clear();
     model.connecting(target.getHostName());
     model.stage(play::ui::ConnectingScreen::Progress{
         .console = target.getHostName(), .status = activity, .step = 1, .activity = std::move(activity) });
@@ -151,11 +152,20 @@ bool StreamDriver::prepared(const consoles::Host& target) const
     return preparing == target.getHostName();
 }
 
+void StreamDriver::abandon()
+{
+    if (preparing && !connection)
+        endAttempt();
+}
+
 void StreamDriver::start(consoles::Host& target)
 {
     preparing.reset();
     if (connection || picker || fileLogQuestion || tunnelWait)
         return;
+    static_cast<void>(returned());
+    // What was said about the last game is no news for this one.
+    notifier.clear();
     recovery.begin();
     services.streamState.lighten(std::nullopt);
     timeline.start("getting ready");
@@ -410,7 +420,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     if (!prepareController())
     {
         endAttempt();
-        fail(services.strings.text("akira/stream/failed_init_controller"), false);
+        fail(services.strings.text("akira/stream/failed_init_controller"), returning.has_value());
         return;
     }
 
@@ -423,7 +433,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
         session.freeVideo();
         endAttempt();
         fail(services.strings.format("akira/connection/connect_failed_title", services.strings.text(failureKey(opened.error()))),
-            false);
+            returning.has_value());
         return;
     }
 
@@ -447,7 +457,7 @@ void StreamDriver::open(consoles::Host& target, libchiaking::play::ConsoleHandov
     }
     flow.restart(std::chrono::seconds(services.networkSettings.wakingWaitSeconds()), ourSession);
     loggedNotice = play::ConnectFlow::Notice::None;
-    model.connecting(target.getHostName());
+    showConnecting(target.getHostName());
 }
 
 auto StreamDriver::waitsForTunnel(consoles::Host& target, libchiaking::play::ConsoleHandover handover) -> bool
@@ -458,7 +468,7 @@ auto StreamDriver::waitsForTunnel(consoles::Host& target, libchiaking::play::Con
     lastConsole = target.getHostName();
     tunnelWait = TunnelWait{ .target = &target, .handover = handover, .since = Clock::now() };
     timeline.enter("waiting for the VPN");
-    model.connecting(target.getHostName());
+    showConnecting(target.getHostName());
     followTunnel();
     return true;
 }
@@ -469,14 +479,21 @@ void StreamDriver::followTunnel()
     const bool late = waited >= tunnelPatience;
     if (tunnel.recovering(std::chrono::system_clock::now()) && !late)
     {
-        model.stage(play::ui::ConnectingScreen::progressOf(
+        play::ui::ConnectingScreen::Progress shown = play::ui::ConnectingScreen::progressOf(
             play::ConnectFlow::Ring{ .labelKey = "akira/connection/wait_tunnel",
                 .index = 1,
                 .total = play::ConnectFlow::stageCount,
                 .detailKey = "akira/connection/wait_tunnel_detail",
                 .waited = static_cast<int>(waited.count()),
                 .patience = static_cast<int>(tunnelPatience.count()) },
-            lastConsole, services.strings));
+            lastConsole, services.strings);
+        if (returning)
+        {
+            shown.title = services.strings.text(returning->titleKey());
+            shown.promise = services.strings.text(returning->promiseKey());
+            shown.stoppable = returning->stoppable(Clock::now());
+        }
+        model.stage(std::move(shown));
         return;
     }
     if (late)
@@ -496,21 +513,53 @@ auto StreamDriver::restartedForTunnel() -> bool
         return false;
     log::warning("[ARISA] the VPN went away while {}; reopening it and starting again, {} left",
         video == Video::shown ? "playing" : "connecting", recovery.restartsLeft());
-    startAgain();
+    comeBack(Why::Vpn, true);
     return true;
 }
 
-void StreamDriver::startAgain()
+void StreamDriver::comeBack(Why why, bool keepsAnalysis)
 {
-    consoles::Host* const target = host;
-    comesBack = true;
+    // A return that fails and is tried again is still the one the player was told about.
+    if (!returning)
+        returning.emplace(why, Clock::now());
+    consoles::Host* const target = host ? host : services.hosts.find(lastConsole);
+    comesBack = keepsAnalysis;
     connection->leave(false);
     stop();
-    if (!target)
+    openAgain(why, target);
+}
+
+void StreamDriver::openAgain(Why why, consoles::Host* target)
+{
+    if (connection)
         return;
+    if (!returning)
+        returning.emplace(why, Clock::now());
+    if (!target)
+    {
+        log::warning("[ARISA] {} is not in the list any more; the game cannot come back", lastConsole);
+        typedPin.reset();
+        fail(services.strings.format("akira/connection/return_failed", services.strings.text("akira/connection/fail_find")), false);
+        return;
+    }
     timeline.start("getting ready again");
-    discoveryHold.emplace(services.discoveryGate);
+    if (!discoveryHold)
+        discoveryHold.emplace(services.discoveryGate);
+    showConnecting(target->getHostName());
     open(*target, libchiaking::play::ConsoleHandover::just_left);
+}
+
+auto StreamDriver::returned() -> bool
+{
+    return std::exchange(returning, std::nullopt).has_value();
+}
+
+void StreamDriver::showConnecting(const std::string& console)
+{
+    play::ui::ConnectingScreen::Progress shown{ .console = console };
+    if (returning)
+        shown = play::ui::ConnectingScreen::progressOf(*returning, flow, console, services.strings);
+    model.connecting(std::move(shown));
 }
 
 auto StreamDriver::withoutTunnel(const consoles::Host& target) const -> bool
@@ -580,6 +629,7 @@ void StreamDriver::tick()
         log::warning("[ARISA] the session main loop stopped");
         connection->leave(false);
         stop();
+        fail(services.strings.format("akira/stream/session_ended", services.strings.text("akira/stream/quit_stream_unknown")), true);
     }
 }
 
@@ -660,7 +710,7 @@ void StreamDriver::restartAsked()
         return;
     log::info("[ARISA] the player starts the game again");
     recovery.restartAsked();
-    startAgain();
+    comeBack(Why::Connection, true);
 }
 
 void StreamDriver::troubleAnswered()
@@ -757,10 +807,7 @@ void StreamDriver::followAnalysis()
     if ((!busy() || trouble) && analysis.due(now))
     {
         log::info("[AUTO] asking the console for another picture");
-        comesBack = true;
-        connection->leave(false);
-        stop();
-        reconnect();
+        comeBack(analysis.running() ? Why::OtherPicture : Why::BestPicture, true);
         return;
     }
     const std::optional<play::AnalysisRun::Told> told = busy() || banner ? std::nullopt : analysis.told(now);
@@ -794,7 +841,7 @@ void StreamDriver::analyse()
     log::info("[AUTO] the player asks for an analysis");
     picture.setAutomatic(true);
     analysis.ask();
-    restart();
+    restart(Why::Analysis);
 }
 
 void StreamDriver::stopAnalysis()
@@ -844,7 +891,7 @@ void StreamDriver::screenAnswered(bool change)
 {
     screenQuestion.reset();
     if (change)
-        restart();
+        restart(Why::Television);
     else
         resumeAfterUi();
 }
@@ -868,7 +915,7 @@ void StreamDriver::followStage()
         log::error("[ARISA] the stream could not take over the display: {}", *refused);
         connection->leave(false);
         stop();
-        fail(services.strings.format("akira/stream/session_ended", *refused), false);
+        fail(services.strings.format("akira/stream/session_ended", *refused), returning.has_value());
         return;
     }
     if (video == Video::starting && stage.embedded())
@@ -880,6 +927,8 @@ void StreamDriver::enterVideo()
     if (video == Video::shown)
         return;
     video = Video::shown;
+    if (sessionStarted)
+        returning.reset();
     stopConnectLog();
     padsOwned.emplace(stage.blockInput());
     services.platform.display().streaming(true);
@@ -1134,6 +1183,8 @@ void StreamDriver::finishLeave(bool rest)
     if (!connection)
         return;
     log::info("[ARISA] leaving the stream, rest={}", rest);
+    if (rest && host)
+        host->setPresence(libchiaking::consoles::Presence::rest_mode);
     const std::string console = host ? host->getHostName() : lastConsole;
     connection->leave(rest);
     stop();
@@ -1144,11 +1195,16 @@ void StreamDriver::cancel()
 {
     analysis.forgetAsking();
     analysis.giveUp();
+    const bool wasPlaying = returned();
+    const auto tell = [this, wasPlaying] {
+        notifier.notify(wasPlaying ? services.strings.format("akira/stream/disconnected_from", lastConsole)
+                                   : services.strings.text("akira/connection/cancelled"));
+    };
     if (!connection && (preparing || discoveryHold || tunnelWait))
     {
         log::info("[ARISA] connection cancelled before the stream started");
         endAttempt();
-        notifier.notify(services.strings.text("akira/connection/cancelled"));
+        tell();
         return;
     }
     if (!connection)
@@ -1156,34 +1212,21 @@ void StreamDriver::cancel()
     log::info("[ARISA] connection cancelled");
     connection->leave(false);
     stop();
-    notifier.notify(services.strings.text("akira/connection/cancelled"));
+    tell();
 }
 
 void StreamDriver::reconnect()
 {
-    if (connection)
-        return;
-    consoles::Host* const target = services.hosts.find(lastConsole);
-    if (!target)
-    {
-        typedPin.reset();
-        return;
-    }
-    if (!discoveryHold)
-        discoveryHold.emplace(services.discoveryGate);
-    notifier.notify(services.strings.text("akira/stream/reconnecting"));
-    open(*target, libchiaking::play::ConsoleHandover::just_left);
+    openAgain(Why::Connection, services.hosts.find(lastConsole));
 }
 
-void StreamDriver::restart()
+void StreamDriver::restart(Why why)
 {
     if (!connection || !host)
         return;
     log::info("[ARISA] restarting the stream with new settings");
-    connection->leave(false);
-    stop();
     services.streamState.lighten(std::nullopt);
-    reconnect();
+    comeBack(why, false);
 }
 
 void StreamDriver::lighten()
@@ -1196,10 +1239,8 @@ void StreamDriver::lighten()
         return;
     log::info("[ARISA] asking for a lighter picture, {} at {} kbps instead of {} at {} kbps", play::toString(next->resolution),
         next->bitrate, play::toString(before.resolution), before.bitrate);
-    connection->leave(false);
-    stop();
     services.streamState.lighten(next);
-    reconnect();
+    comeBack(Why::Lighter, false);
 }
 
 void StreamDriver::goHome()
@@ -1271,10 +1312,11 @@ void StreamDriver::focusChanged(bool focused)
     if (recovery.restart(Clock::now()))
     {
         log::info("[ARISA] the stream died while the app was in the background; starting it again, {} left", recovery.restartsLeft());
-        startAgain();
+        comeBack(Why::Connection, true);
         return;
     }
     log::info("[ARISA] the stream died while the app was in the background");
+    static_cast<void>(returned());
     connection->leave(false);
     stop();
     model.ended(ShellModel::Ending{ .title = services.strings.text("akira/stream/disconnected_reconnect"),
@@ -1330,7 +1372,7 @@ void StreamDriver::stop()
     host = nullptr;
     menuHold = play::MenuHold();
     endAttempt();
-    log::info("[ARISA] stream stopped; back on the console list");
+    log::info("[ARISA] stream stopped; {}", returning ? "it comes back" : "back on the console list");
 }
 
 void StreamDriver::endAttempt()
@@ -1347,6 +1389,9 @@ void StreamDriver::endAttempt()
         services.session.get().freeController();
     controllerReady = false;
     discoveryHold.reset();
+    // The home screen is no part of a game that comes back.
+    if (returning)
+        return;
     model.home();
     if (ended)
         ended();
@@ -1356,6 +1401,12 @@ void StreamDriver::fail(const std::string& text, bool offerReconnect)
 {
     analysis.forgetAsking();
     analysis.giveUp();
+    if (returned())
+    {
+        discoveryHold.reset();
+        if (ended)
+            ended();
+    }
     const std::size_t split = text.find("\n\n");
     model.ended(ShellModel::Ending{
         .title = split == std::string::npos ? text : text.substr(0, split),
@@ -1397,7 +1448,10 @@ void StreamDriver::onPlaying()
 {
     flow.connected();
     sessionStarted = true;
-    const bool back = recovery.trouble() != play::GameRecovery::Trouble::None || recovery.regaining();
+    const bool back = recovery.trouble() != play::GameRecovery::Trouble::None || recovery.regaining() || returning;
+    // It is on and plays, whatever was seen of it before: the card must not offer to wake it afterwards.
+    if (host)
+        host->setPresence(libchiaking::consoles::Presence::ready);
     if (back)
         log::info("[ARISA] the game is back");
     recovery.playing(Clock::now());
@@ -1407,6 +1461,12 @@ void StreamDriver::onPlaying()
             services.core)
             .setConsolePin(*host, *std::exchange(typedPin, std::nullopt));
     log::info("[ARISA] session playing");
+    const bool best = returning && returning->why() == Why::BestPicture;
+    if (video == Video::shown)
+        returning.reset();
+    // The analysis has its own words at the same place.
+    if (best || analysis.told(Clock::now()))
+        return;
     notifier.notify(back ? services.strings.text("akira/stream/link_back")
                          : services.strings.format("akira/stream/connected_to", host ? host->getHostName() : lastConsole));
 }
@@ -1458,7 +1518,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
         comesBack = true;
         stop();
         typedPin = std::move(typed);
-        reconnect();
+        openAgain(Why::Pin, services.hosts.find(lastConsole));
         return;
     }
     const bool lost = wasPlaying && ending.dropped();
@@ -1466,15 +1526,19 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
     {
         log::info("[ARISA] starting the game again, {} left", recovery.restartsLeft());
         tellCut();
-        notifier.notify(services.strings.text("akira/stream/reconnecting"));
-        startAgain();
+        comeBack(Why::Connection, true);
         return;
     }
-    const bool regaining = recovery.regaining();
+    const bool regaining = recovery.regaining() || returning;
+    // Nothing answered: whatever was seen of it before says nothing any more, until it is found again.
+    if (host && ending.duringConnect() && failureKey == "akira/connection/fail_unreachable")
+        host->setPresence(libchiaking::consoles::Presence::not_nearby);
     stop();
     switch (ending.verdict())
     {
         case play::SessionEnding::Verdict::Stopped:
+            if (returned())
+                endAttempt();
             notifier.notify(services.strings.text("akira/stream/quit_stopped"));
             return;
         case play::SessionEnding::Verdict::Unpaired:
@@ -1485,7 +1549,7 @@ void StreamDriver::onEnded(const libchiaking::play::Outcome& outcome)
             break;
     }
     fail(ending.duringConnect()
-            ? services.strings.format("akira/connection/connect_failed_title", failure)
+            ? services.strings.format(regaining ? "akira/connection/return_failed" : "akira/connection/connect_failed_title", failure)
             : services.strings.format("akira/stream/session_ended", reason),
         wasPlaying || regaining);
 }
@@ -1498,8 +1562,10 @@ void StreamDriver::onRefused(const libchiaking::play::StartRefusal& refusal)
     log::warning("[ARISA] the start was refused: {}", key);
     if (host && host->facts().primaryPs4)
         key = play::ConnectFailure::forPrimaryPs4(key);
+    const bool regaining = returning.has_value();
     stop();
-    fail(services.strings.format("akira/connection/connect_failed_title", services.strings.text(key)), false);
+    fail(services.strings.format(regaining ? "akira/connection/return_failed" : "akira/connection/connect_failed_title", services.strings.text(key)),
+        regaining);
 }
 
 void StreamDriver::onLoginPinNeeded(bool previousWasWrong)
@@ -1579,8 +1645,10 @@ void StreamDriver::stopConnectLog()
 
 auto StreamDriver::connectingProgress() const -> play::ui::ConnectingScreen::Progress
 {
-    play::ui::ConnectingScreen::Progress shown =
-        play::ui::ConnectingScreen::progressOf(flow.ring(), host ? host->getHostName() : lastConsole, services.strings);
+    const std::string console = host ? host->getHostName() : lastConsole;
+    play::ui::ConnectingScreen::Progress shown = returning
+        ? play::ui::ConnectingScreen::progressOf(*returning, flow, console, services.strings)
+        : play::ui::ConnectingScreen::progressOf(flow.ring(), console, services.strings);
     const play::ConnectFlow::Notice notice = flow.notice();
     if ((notice == play::ConnectFlow::Notice::Waking || notice == play::ConnectFlow::Notice::Unanswered) && host && withoutTunnel(*host)
         && tunnel.view().get().mode == network::TunnelMode::Manual)

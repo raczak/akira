@@ -20,9 +20,14 @@ void ShellModel::restricted()
 
 void ShellModel::connecting(std::string console)
 {
-    state.update([&console](View& view) {
+    connecting(play::ui::ConnectingScreen::Progress{ .console = std::move(console) });
+}
+
+void ShellModel::connecting(play::ui::ConnectingScreen::Progress progress)
+{
+    state.update([&progress](View& view) {
         view.phase = Phase::Connecting;
-        view.progress = play::ui::ConnectingScreen::Progress{ .console = std::move(console) };
+        view.progress = std::move(progress);
         view.ending.reset();
         view.settings = false;
     });

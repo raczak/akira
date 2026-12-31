@@ -71,6 +71,39 @@ auto ConnectingScreen::progressOf(const ConnectFlow::Ring& ring, std::string con
     };
 }
 
+auto ConnectingScreen::progressOf(const ComeBack& back, const ConnectFlow& flow, std::string console, const app::Strings& strings,
+    ConnectFlow::Clock::time_point now) -> Progress
+{
+    Progress shown = progressOf(back.told(flow.ring(now), flow.notice(), now), std::move(console), strings);
+    shown.title = strings.text(back.titleKey());
+    shown.promise = strings.text(back.promiseKey());
+    shown.stoppable = back.stoppable(now);
+    return shown;
+}
+
+auto ConnectingScreen::title() const -> std::string
+{
+    return progress.title.empty() ? strings->text("akira/connection/starting_stream") : progress.title;
+}
+
+auto ConnectingScreen::stopLabel() const -> std::string
+{
+    return strings->text(progress.title.empty() ? "akira/common/cancel" : "akira/connection/return_stop");
+}
+
+auto ConnectingScreen::promised() const -> composition::Element
+{
+    if (progress.promise.empty())
+        return components::Group();
+    return components::Text(progress.promise)
+        .font(theme::Font::callout)
+        .foreground_style(theme::ColourRole::label)
+        .multiline_text_alignment(composition::TextAlignment::center)
+        .frame({ .max_width = detailWidth })
+        .padding(theme::Edge::top, theme::Space{ 12.0F })
+        .id(composition::ElementKey{ "connecting.promise" });
+}
+
 auto ConnectingScreen::capsule(int index, int step) -> Capsule
 {
     const int active = std::max(step, 1) - 1;
@@ -161,11 +194,17 @@ auto ConnectingScreen::logShown() const -> composition::Element
 
 auto ConnectingScreen::cancelButton(float scale) const -> composition::Element
 {
-    auto cancel = [commands = commands] { commands->cancel(); };
+    // It keeps its place and the focus while it cannot be used, and does nothing.
+    auto cancel = [commands = commands, usable = progress.stoppable] {
+        if (usable)
+            commands->cancel();
+    };
     return components::Button(components::ButtonRole::cancel, cancel,
-        components::Text(strings->text("akira/common/cancel")).font(theme::Font::system(cancelSize * scale)))
+        components::Text(stopLabel()).font(theme::Font::system(cancelSize * scale)))
         .button_style(components::ButtonStyle::glass(theme::Glass::regular()))
         .button_border_shape(components::ButtonBorderShape::capsule())
+        .focus_effect_disabled(!progress.stoppable)
+        .opacity(progress.stoppable ? 1.0F : 0.0F)
         .id(composition::ElementKey{ "connecting.cancel" });
 }
 
@@ -178,15 +217,17 @@ auto ConnectingScreen::strip(float scale) const -> composition::Element
                         .foreground_style(white(1.0F))
                         .line_limit(1)
                         .id(composition::ElementKey{ "connecting.status" }));
-    if (!progress.activity.empty())
-        lines.push_back(components::Text(progress.activity)
+    std::string more = progress.activity.empty() ? progress.promise : progress.activity;
+    std::ranges::replace(more, '\n', ' ');
+    if (!more.empty())
+        lines.push_back(components::Text(more)
                             .font(theme::Font::system(12.0F * scale))
                             .foreground_style(white(0.56F))
                             .line_limit(1)
                             .id(composition::ElementKey{ "connecting.activity" }));
     return components::HStack(components::HStackOptions{ .alignment = components::VerticalAlignment::center,
                                   .spacing = theme::Space{ 18.0F * scale } },
-        components::Text(strings->text("akira/connection/starting_stream"))
+        components::Text(title())
             .font(theme::Font::system(15.0F * scale, theme::Font::Weight::semibold))
             .foreground_style(white(1.0F))
             .fixed_size(),
@@ -194,7 +235,7 @@ auto ConnectingScreen::strip(float scale) const -> composition::Element
         composition::Element(components::VStack(components::VStackOptions{ .alignment = components::HorizontalAlignment::leading,
                                                     .spacing = theme::Space{ 2.0F * scale } },
             std::move(lines)))
-            .frame({ .width = stripDetailWidth * scale, .alignment = composition::Alignment::leading }),
+            .frame({ .width = (progress.promise.empty() ? stripDetailWidth : stripPromiseWidth) * scale, .alignment = composition::Alignment::leading }),
         cancelButton(scale))
         .padding(theme::Insets{ .leading = theme::Space{ 22.0F * scale }, .trailing = theme::Space{ 12.0F * scale } })
         .frame({ .height = stripHeight * scale })
@@ -297,8 +338,9 @@ auto ConnectingScreen::layered(composition::Context& context) const -> compositi
               .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
               .clipped()
               .environment(components::Environment::colour_scheme, std::optional<theme::ColorScheme>(theme::ColorScheme::dark))
-              .background(page(1.0F))
-              .on_exit_command(strings->text("akira/common/cancel"), [commands = commands] { commands->cancel(); });
+              .background(page(1.0F));
+    if (progress.stoppable)
+        screen = std::move(screen).on_exit_command(stopLabel(), [commands = commands] { commands->cancel(); });
     if (count > 1)
         screen = std::move(screen).task([shown] { return rotate(shown); });
     return std::move(screen).id(composition::ElementKey{ "connecting.layered" });
@@ -308,25 +350,33 @@ auto ConnectingScreen::body(composition::Context& context) const -> composition:
 {
     if (!arts.empty())
         return layered(context);
-    auto cancel = [commands = commands] { commands->cancel(); };
+    // It keeps its place and the focus while it cannot be used, and does nothing.
+    auto cancel = [commands = commands, usable = progress.stoppable] {
+        if (usable)
+            commands->cancel();
+    };
     composition::Element card =
         components::VStack(components::VStackOptions{ .spacing = theme::space::none },
             composition::Element(app::arisa::BrandLockup(logoHeight, logoHeight * mascotScale, app::arisa::BrandLockup::Motion::Connecting))
                 .padding(theme::Edge::bottom, theme::Space{ 30.0F }),
-            components::Text(strings->text("akira/connection/starting_stream"))
+            components::Text(title())
                 .font(theme::Font::system(titleSize, theme::Font::Weight::semibold))
-                .tracking(titleTracking),
+                .tracking(titleTracking)
+                .id(composition::ElementKey{ "connecting.title" }),
+            promised(),
             progress.stages ? stagesShown() : logShown(),
             composition::Element(components::Group()).frame({ .height = 32.0F }),
-            components::Button(strings->text("akira/common/cancel"), components::ButtonRole::cancel, cancel)
+            components::Button(stopLabel(), components::ButtonRole::cancel, cancel)
                 .button_style(components::ButtonStyle::glass(theme::Glass::regular()))
                 .button_border_shape(components::ButtonBorderShape::capsule())
+                .focus_effect_disabled(!progress.stoppable)
+                .opacity(progress.stoppable ? 1.0F : 0.0F)
                 .id(composition::ElementKey{ "connecting.cancel" }))
             .padding(theme::Insets::symmetric(theme::Space{ 56.0F }, theme::Space{ 42.0F }))
             .frame({ .min_width = cardWidth })
             .glass_panel(components::PanelRadius::modal)
             .shadow(theme::ColourValue(theme::Colour::hex(0x000000)).opacity(0.30F), 28.0F, 0.0F, 12.0F);
-    return components::ZStack(
+    composition::Element screen = components::ZStack(
         composition::Element(app::arisa::AmbientBackground(app::arisa::AmbientBackground::Presence::Quiet))
             .frame({ .max_width = composition::infinity, .max_height = composition::infinity }),
         composition::Element(components::Group())
@@ -335,9 +385,11 @@ auto ConnectingScreen::body(composition::Context& context) const -> composition:
             .allows_hit_testing(false),
         std::move(card))
         .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
-        .background(theme::ColourRole::window_background)
-        .on_exit_command(strings->text("akira/common/cancel"), cancel)
-        .id(composition::ElementKey{ "connecting" });
+        .background(theme::ColourRole::window_background);
+    // Without a way out yet, back does nothing at all.
+    if (progress.stoppable)
+        screen = std::move(screen).on_exit_command(stopLabel(), cancel);
+    return std::move(screen).id(composition::ElementKey{ "connecting" });
 }
 
 }

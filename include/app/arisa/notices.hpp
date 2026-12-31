@@ -21,7 +21,7 @@ public:
     };
 
     void notify(std::string text) override;
-    void clear();
+    void clear() override;
 
     auto view() const -> const ::arisa::composition::Observable<std::optional<Notice>>& { return state; }
 

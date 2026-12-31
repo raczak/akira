@@ -149,7 +149,8 @@ public:
 
 class QuietStream final : public akira::play::ui::StreamCommands {
 public:
-    void cancel() override {}
+    int cancels = 0;
+    void cancel() override { ++cancels; }
     void reconnect() override {}
     void restart() override {}
     void lighten() override { ++lightened; }
@@ -906,6 +907,14 @@ public:
     {
         const std::optional<composition::NodeId> at = focused();
         return at && within(*at, key);
+    }
+
+    auto topOf(std::string_view key) -> float
+    {
+        for (const runtime::Introspection::NodeRecord& record : application->introspection().nodes())
+            if (record.key == key)
+                return record.bounds.y;
+        return 0.0F;
     }
 
     auto heightOf(std::string_view key) -> float
@@ -1850,6 +1859,27 @@ TEST(arisa_first_visit_says_what_was_taken_over)
         }
 }
 
+TEST(arisa_notice_leaves_the_card_of_the_connection_alone)
+{
+    using akira::play::ComeBack;
+    Shots shots;
+    shots.speak("fr");
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    akira::play::ConnectFlow flow;
+    flow.restart(std::chrono::seconds(60), true);
+    const auto now = ComeBack::Clock::now();
+    shots.model.connecting(akira::play::ui::ConnectingScreen::progressOf(ComeBack(ComeBack::Why::Connection, now), flow, "Living room", shots.catalog(), now + ComeBack::unstoppable));
+    REQUIRE(shots.settle());
+    shots.notices.notify(shots.text().text("akira/connection/fail_rp_disabled"));
+    static_cast<void>(shots.settle(20));
+    REQUIRE(shots.shows("notice"));
+    CHECK(shots.write("connecting_notice"));
+    CHECK(shots.topOf("notice") > shots.topOf("connecting.cancel") + shots.heightOf("connecting.cancel"));
+    CHECK(shots.topOf("notice") + shots.heightOf("notice") < 720.0F);
+}
+
 TEST(arisa_shot_toast)
 {
     Shots shots;
@@ -2478,6 +2508,37 @@ TEST(arisa_pad_is_back_where_it_was_after_a_card)
     CHECK(shots.focusedWithin("Living room.edit"));
 }
 
+TEST(arisa_pad_is_back_on_play_after_a_game_that_came_back)
+{
+    using akira::play::ComeBack;
+    for (const bool stopped : { false, true })
+    {
+        Shots shots;
+        akira::consoles::ui::RecentShelf recent;
+        shots.playedLately(recent, "Living room");
+        shots.model.ready();
+        shots.showHouse();
+        REQUIRE(shots.start(shots.shell()));
+        shots.model.connecting("Living room");
+        REQUIRE(shots.settle());
+        shots.model.streaming();
+        REQUIRE(shots.settle());
+        const auto now = ComeBack::Clock::now();
+        akira::play::ConnectFlow flow;
+        flow.restart(std::chrono::seconds(60), true);
+        shots.model.connecting(akira::play::ui::ConnectingScreen::progressOf(ComeBack(ComeBack::Why::Settings, now), flow, "Living room", shots.catalog(), now));
+        REQUIRE(shots.settle());
+        if (!stopped)
+        {
+            shots.model.streaming();
+            REQUIRE(shots.settle());
+        }
+        shots.model.home();
+        REQUIRE(shots.settle());
+        CHECK(shots.focusedWithin("Living room.primary"));
+    }
+}
+
 TEST(arisa_pad_is_back_on_play_after_a_failed_or_cut_connection)
 {
     for (const auto& [again, played] : { std::pair(false, false), std::pair(true, false), std::pair(true, true) })
@@ -2502,6 +2563,136 @@ TEST(arisa_pad_is_back_on_play_after_a_failed_or_cut_connection)
         shots.model.dismissEnding();
         REQUIRE(shots.settle());
         CHECK(shots.focusedWithin("Living room.primary"));
+    }
+}
+
+/// A game that comes back by itself, from the picture to the connection and to the picture again.
+TEST(arisa_game_that_comes_back_never_shows_the_home_screen)
+{
+    using akira::play::ComeBack;
+    using provider::Button;
+    using std::chrono::seconds;
+    Shots shots;
+    akira::consoles::ui::RecentShelf recent;
+    shots.playedLately(recent, "Living room");
+    shots.model.ready();
+    shots.showHouse();
+    REQUIRE(shots.start(shots.shell()));
+    shots.model.connecting("Living room");
+    REQUIRE(shots.settle());
+    shots.model.streaming();
+    REQUIRE(shots.settle());
+    CHECK(shots.shows("game.cover"));
+    CHECK(shots.write("return_cover"));
+    const auto began = ComeBack::Clock::now();
+    const ComeBack back(ComeBack::Why::BestPicture, began);
+    akira::play::ConnectFlow flow;
+    flow.restart(seconds(60), true);
+    const auto at = [&](seconds later) {
+        return akira::play::ui::ConnectingScreen::progressOf(back, flow, "Living room", shots.catalog(), began + later);
+    };
+    shots.model.connecting(at(seconds(0)));
+    for (const int step : { 1, 2, 3, 4, 6, 8 })
+    {
+        static_cast<void>(shots.settle(step));
+        CHECK(shots.write("return_step_" + std::to_string(step)));
+    }
+    REQUIRE(shots.settle());
+    CHECK(shots.cutOff().empty());
+    CHECK(shots.write("return_promised"));
+    // The thumb is still playing: none of this may stop the return, or reach the home screen underneath.
+    for (const Button pressed : { Button::a, Button::b, Button::x, Button::y, Button::plus, Button::dpad_left, Button::a })
+        REQUIRE(shots.pad(provider::Buttons{ pressed }));
+    CHECK(shots.streamControls().cancels == 0);
+    CHECK(shots.consoleCommands().primaries.empty());
+    CHECK(!shots.model.view().get().exiting);
+    CHECK(!shots.model.view().get().settings);
+    CHECK(shots.model.view().get().phase == ShellModel::Phase::Connecting);
+    // Much later than it should take, there is a way out.
+    shots.model.stage(at(ComeBack::unstoppable));
+    REQUIRE(shots.settle());
+    CHECK(shots.write("return_stoppable"));
+    REQUIRE(shots.pad(provider::Buttons{ Button::b }));
+    CHECK(shots.streamControls().cancels == 1);
+}
+
+/// Two home screens that differ, and not one pixel of difference while the game comes back.
+TEST(arisa_home_screen_never_shows_through_a_game_that_comes_back)
+{
+    using akira::play::ComeBack;
+    const auto now = ComeBack::Clock::now();
+    const auto filmed = [now](bool consoles, bool& plain) {
+        std::vector<std::string> film;
+        Shots shots;
+        shots.model.ready();
+        if (consoles)
+            shots.showHouse();
+        else
+            shots.showConsoles({});
+        if (!shots.start(shots.shell()))
+            return film;
+        shots.model.connecting("Living room");
+        static_cast<void>(shots.settle());
+        shots.model.streaming();
+        static_cast<void>(shots.settle());
+        film.push_back(shots.pixels());
+        const std::string& cover = film.front();
+        plain = cover.size() > 4 && cover.compare(4, std::string::npos, cover, 0, cover.size() - 4) == 0;
+        akira::play::ConnectFlow flow;
+        flow.restart(std::chrono::seconds(60), true);
+        shots.model.connecting(akira::play::ui::ConnectingScreen::progressOf(ComeBack(ComeBack::Why::BestPicture, now), flow, "Living room", shots.catalog(), now));
+        for (int frame = 0; frame < 24; ++frame)
+        {
+            static_cast<void>(shots.settle(1));
+            film.push_back(shots.pixels());
+        }
+        shots.model.streaming();
+        for (int frame = 0; frame < 24; ++frame)
+        {
+            static_cast<void>(shots.settle(1));
+            film.push_back(shots.pixels());
+        }
+        return film;
+    };
+    bool plain = false;
+    const std::vector<std::string> full = filmed(true, plain);
+    CHECK(plain);
+    const std::vector<std::string> empty = filmed(false, plain);
+    CHECK(plain);
+    REQUIRE(full.size() == 49 && empty.size() == full.size());
+    // The edge of a letter may round one level apart, as the letters are kept in another order.
+    const auto same = [](char left, char right) {
+        return std::abs(static_cast<int>(static_cast<unsigned char>(left)) - static_cast<int>(static_cast<unsigned char>(right))) <= 1;
+    };
+    for (std::size_t frame = 0; frame < full.size(); ++frame)
+        CHECK(std::ranges::equal(full[frame], empty[frame], same));
+}
+
+TEST(arisa_game_that_comes_back_says_why_in_every_language)
+{
+    using akira::play::ComeBack;
+    using Why = ComeBack::Why;
+    for (const std::string language : { "en", "fr", "pt-BR", "zh-Hans", "zh-Hant" })
+    {
+        Shots shots;
+        shots.speak(language);
+        shots.model.ready();
+        shots.showHouse();
+        REQUIRE(shots.start(shots.shell()));
+        const auto now = ComeBack::Clock::now();
+        akira::play::ConnectFlow flow;
+        flow.restart(std::chrono::seconds(60), true);
+        for (const Why why : { Why::BestPicture, Why::OtherPicture, Why::Analysis, Why::Settings, Why::Lighter, Why::Television, Why::Vpn, Why::Pin, Why::Connection })
+        {
+            const auto shown = akira::play::ui::ConnectingScreen::progressOf(ComeBack(why, now), flow, "Living room", shots.catalog(), now);
+            CHECK(!shown.title.starts_with("akira/"));
+            CHECK(!shown.promise.starts_with("akira/"));
+            shots.model.connecting(shown);
+            static_cast<void>(shots.settle(4));
+            CHECK(shots.cutOff().empty());
+            if (why == Why::Lighter || why == Why::Connection)
+                CHECK(shots.write("return_" + language + (why == Why::Lighter ? "_lighter" : "_lost")));
+        }
     }
 }
 

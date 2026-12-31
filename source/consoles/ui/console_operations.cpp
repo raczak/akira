@@ -233,11 +233,14 @@ void ConsoleOperations::play(Host& target)
         starter.prepare(target, services.strings.text("akira/settings/dev_loading_preview_status"));
         return;
     }
+    if (identityMissing(target, false))
+    {
+        starter.abandon();
+        return;
+    }
+    starter.start(target);
     if (target.isPsnRemotePlayDisabled())
         notifier.notify(services.strings.text("akira/connection/fail_rp_disabled"));
-    if (identityMissing(target, false))
-        return;
-    starter.start(target);
 }
 
 void ConsoleOperations::beginRegistration(Host& target)

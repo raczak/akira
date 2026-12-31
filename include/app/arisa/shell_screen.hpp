@@ -81,7 +81,7 @@ private:
     auto pageTitle(ShellModel::Page shown) const -> std::string;
     auto pageContent(ShellModel::Page shown) const -> ::arisa::composition::Element;
     auto settingsPanel(RailEdge edge) const -> ::arisa::composition::Element;
-    auto announced(::arisa::composition::Element content, bool streaming) const -> ::arisa::composition::Element;
+    auto announced(::arisa::composition::Element content, ShellModel::Phase phase, bool art) const -> ::arisa::composition::Element;
     auto exitCard(::arisa::composition::Element content, const ShellModel::View& view) const
         -> ::arisa::composition::Element;
     auto endingCard(const ShellModel::Ending& shown, ::arisa::composition::Namespace::ID focus) const
@@ -92,6 +92,7 @@ private:
     static auto backdrop() -> ::arisa::composition::Element;
     static auto hints(RailEdge edge) -> ::arisa::composition::Element;
     static auto railBand(RailEdge edge) -> float;
+    static auto gameCover() -> ::arisa::composition::Element;
     static auto versionText() -> std::string;
 
     ShellModel* model;

@@ -93,7 +93,10 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
         return appletNotice();
     const bool connecting = view.phase == ShellModel::Phase::Connecting;
     const bool settings = view.settings && view.phase == ShellModel::Phase::Home;
-    composition::Element shell = dnsCard(exitCard(announced(home(view, railEdge(context), settings), view.phase == ShellModel::Phase::Streaming),
+    std::vector<play::ui::ConnectingScreen::Art> arts;
+    if (connecting)
+        arts = loadingArt(context, view.progress.console);
+    composition::Element shell = dnsCard(exitCard(announced(home(view, railEdge(context), settings), view.phase, !arts.empty()),
                                              view),
         view, context.namespace_id(dnsFocus));
     composition::Element panel = components::Group();
@@ -103,7 +106,7 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
     // at the same moment would make the focus forget where the player was.
     composition::Element attempt = components::Group();
     if (connecting)
-        attempt = play::ui::ConnectingScreen(view.progress, *parts->stream, *strings, loadingArt(context, view.progress.console));
+        attempt = play::ui::ConnectingScreen(view.progress, *parts->stream, *strings, std::move(arts));
     else if (view.ending)
         attempt = endingCard(*view.ending, context.namespace_id(endingFocus));
     accounts::ui::AccountModel* profiles = parts->settings.accounts;
@@ -121,6 +124,22 @@ auto ShellScreen::body(composition::Context& context) const -> composition::Elem
     if (parts->art)
         return std::move(shown).async_image_url_session(parts->art->session());
     return shown;
+}
+
+auto ShellScreen::gameCover() -> composition::Element
+{
+    // The home screen stays covered under a game, so that one that is started
+    // again goes from the picture to the connection without a glimpse of it.
+    // A plain colour would do, but what it hides is no longer visited, and the
+    // pad would forget its place there: the same colour twice is still drawn over it.
+    const theme::ColourValue solid(theme::ColourRole::window_background);
+    return composition::Element(components::Group())
+        .frame({ .max_width = composition::infinity, .max_height = composition::infinity })
+        .background(graphics::ShapeStyle(graphics::EllipticalGradient{
+            .gradient = graphics::Gradient(std::vector<theme::ColourValue>{ solid, solid }),
+            .center = motion::UnitPoint{ 0.5F, 0.5F },
+            .end_radius_fraction = 1.0F }))
+        .id(composition::ElementKey{ "game.cover" });
 }
 
 auto ShellScreen::linking(composition::Element content, composition::Context& context) const -> composition::Element
@@ -179,7 +198,12 @@ auto ShellScreen::home(const ShellModel::View& view, RailEdge edge, bool sheet) 
                     .alignment = composition::Alignment::bottom_leading }));
     layers.push_back(std::move(rail).id(composition::ElementKey{ "shell.rail" }));
     layers.push_back(hints(edge));
+    const bool covered = view.phase == ShellModel::Phase::Streaming
+        || (view.phase == ShellModel::Phase::Connecting && !view.progress.promise.empty());
+    if (covered)
+        layers.push_back(gameCover());
     return components::ZStack(components::ZStackOptions{ .alignment = composition::Alignment::top_leading }, std::move(layers))
+        .focus_effect_disabled(covered)
         .on_command(provider::Button::y, strings->text("akira/rail/menu"), [held] { held->callRail(); })
         .on_exit_command(strings->text("akira/app/exit"), [held] { held->askExit(); });
 }
@@ -294,9 +318,14 @@ auto ShellScreen::settingsPanel(RailEdge edge) const -> composition::Element
         .id(composition::ElementKey{ "settings.panel" });
 }
 
-auto ShellScreen::announced(composition::Element content, bool streaming) const -> composition::Element
+auto ShellScreen::announced(composition::Element content, ShellModel::Phase phase, bool art) const -> composition::Element
 {
-    return NoticeToast::attach(std::move(content), *notices, streaming ? NoticeToast::Place::Covered : NoticeToast::Place::Shell);
+    NoticeToast::Place place = NoticeToast::Place::Shell;
+    if (phase == ShellModel::Phase::Streaming)
+        place = NoticeToast::Place::Covered;
+    else if (phase == ShellModel::Phase::Connecting && !art)
+        place = NoticeToast::Place::Connecting;
+    return NoticeToast::attach(std::move(content), *notices, place);
 }
 
 auto ShellScreen::exitCard(composition::Element content, const ShellModel::View& view) const -> composition::Element

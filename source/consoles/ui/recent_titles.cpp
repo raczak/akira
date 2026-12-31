@@ -219,6 +219,9 @@ void RecentTitles::started(const std::string& catalogName, const std::string& na
     {
         log::info("[CONSOLES] {} start on {} was cancelled; not connecting", name, catalogName);
         recent.landed();
+        // A console that is gone from the list leaves nothing to wait for.
+        if (!target)
+            starter.abandon();
         return;
     }
     play(*target);

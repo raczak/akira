@@ -23,6 +23,7 @@
 #include "log/log.hpp"
 #include "log/log_tail.hpp"
 #include "network/ui/tunnel_control.hpp"
+#include "play/come_back.hpp"
 #include "play/connect_flow.hpp"
 #include "play/connect_timeline.hpp"
 #include "play/session_hold.hpp"
@@ -68,6 +69,8 @@ class StreamDriver final : public play::ConnectionListener,
                            public consoles::ui::ConsoleStarter,
                            public std::enable_shared_from_this<StreamDriver> {
 public:
+    using Why = play::ComeBack::Why;
+
     struct Couch {
         CouchBridge* table = nullptr;
         play::ui::Couch* model = nullptr;
@@ -86,6 +89,7 @@ public:
     void start(consoles::Host& host) override;
     void prepare(const consoles::Host& target, std::string activity) override;
     bool prepared(const consoles::Host& target) const override;
+    void abandon() override;
     void tick();
     void padArrived(play::PadId pad);
     /// What the network is needed for right now.
@@ -93,7 +97,7 @@ public:
 
     void cancel() override;
     void reconnect() override;
-    void restart() override;
+    void restart() override { restart(Why::Settings); }
     void lighten() override;
     void analyse() override;
     void stopAnalysis() override;
@@ -146,7 +150,15 @@ private:
     auto withoutTunnel(const consoles::Host& target) const -> bool;
     auto unreachableText(const consoles::Host* target) const -> std::optional<std::string>;
 
-    void startAgain();
+    /// Puts the game aside and starts it again, with the player told all the way.
+    /// @param keepsAnalysis Whether the analysis under way goes on in the next game.
+    void comeBack(Why why, bool keepsAnalysis);
+    /// Opens the last console again, for a game that is already put aside.
+    void openAgain(Why why, consoles::Host* target);
+    /// The return is over, one way or the other.
+    /// @return Whether there was one.
+    bool returned();
+    void showConnecting(const std::string& console);
     void followTrouble();
     void describeTrouble();
     void askAboutTrouble();
@@ -194,6 +206,7 @@ private:
     void logChoice();
     void logChoice(const play::AutoPicture::Choice& chosen);
     void keepLearned();
+    void restart(Why why);
     void showHold(float progress);
     void openDock(std::optional<play::StreamControls::Control> opening = std::nullopt);
     void closeDock();
@@ -239,6 +252,8 @@ private:
     play::WeakLink weakLink;
     play::LinkMeter linkMeter;
     play::AnalysisRun analysis;
+    /// Set from the moment a game is put aside until its picture is back.
+    std::optional<play::ComeBack> returning;
     /// The game is only put aside to be started again, so that the analysis goes on.
     bool comesBack = false;
     bool cutTold = false;
