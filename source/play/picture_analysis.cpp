@@ -66,7 +66,7 @@ auto PictureAnalysis::cut() -> Step
     // Once can happen on any network; twice with the same picture is an answer.
     if (!std::exchange(wasCut, true))
         return Step::Measuring;
-    for (int each = 0; each < WayRecord::enoughForTrouble; ++each)
+    for (int each = 0; each < WayRecord::enoughForTrouble || (each < mostWindows && !tally().fails()); ++each)
         automatic.ways[way].add(LinkWindow{.picture = picture(), .receivedMbps = picture().bitrate / 2000.0, .picturesLost = 60},
             automatic.today());
     return settle();
@@ -106,10 +106,11 @@ auto PictureAnalysis::changes() const -> bool
 auto PictureAnalysis::progress() const -> Progress
 {
     const WayRecord::Tally now = tally();
-    const int missing = std::max(WayRecord::enoughWindows - now.windows, WayRecord::enoughLoaded - now.loaded);
+    const int wanted = now.troubled > 1 ? WayRecord::enoughForDoubt : WayRecord::enoughWindows;
+    const int missing = std::max(wanted - now.windows, WayRecord::enoughLoaded - now.loaded);
     const int ahead = std::clamp(missing, 0, std::max(0, mostWindows - now.windows));
     return Progress{.attempt = static_cast<int>(tried.size()),
-        .percent = std::clamp(100 * (WayRecord::enoughWindows - missing) / WayRecord::enoughWindows, 0, 100),
+        .percent = std::clamp(100 * (wanted - missing) / wanted, 0, 100),
         .left = ahead * LinkMeter::window,
         .still = now.windows >= stillAfter && now.loaded * 2 < now.windows};
 }

@@ -96,6 +96,13 @@ auto AutomaticWords::facts() const -> std::vector<Fact>
         { .key = "picture", .label = strings->text("akira/settings/auto_chosen"), .value = picture() },
         { .key = "balance", .label = strings->text("akira/settings/auto_balance"), .value = balance() },
     };
+    using Level = play::PictureScore::Level;
+    const char* const level = choice.level == Level::Excellent ? "akira/settings/auto_level_excellent"
+        : choice.level == Level::VeryGood ? "akira/settings/auto_level_very_good"
+        : choice.level == Level::Good     ? "akira/settings/auto_level_good"
+        : choice.level == Level::Fair     ? "akira/settings/auto_level_fair"
+                                          : "akira/settings/auto_level_weak";
+    facts.push_back({ .key = "level", .label = strings->text("akira/settings/auto_level"), .value = strings->text(level) });
     if (choice.sharpening > 0)
         facts.push_back({ .key = "sharpening", .label = strings->text("akira/settings/auto_sharpening"),
             .value = strings->format("akira/settings/percent_format", choice.sharpening) });

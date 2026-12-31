@@ -98,6 +98,9 @@ auto AutoPicture::weigh(StreamProfile profile, const WayRecord& known) const -> 
     const std::optional<StreamPicture>& kept = known.choice(screenOf(profile) == Screen::Tv);
     const PictureScore::Rated best = kept ? score.rate(*kept) : score.ranked().front();
     const StreamPicture ideal = score.ideal().picture;
+    // A step or two below the best cannot be seen.
+    const bool full = best.picture.resolution == ideal.resolution && best.picture.fps == ideal.fps
+        && best.picture.bitrate * 10 >= ideal.bitrate * 9;
     const auto percent = [](double mark) { return static_cast<int>(std::lround(mark * 100.0)); };
     using Why = Choice::Why;
     Choice choice{.picture = best.picture,
@@ -107,13 +110,14 @@ auto AutoPicture::weigh(StreamProfile profile, const WayRecord& known) const -> 
         .steadiness = percent(best.steadiness),
         .reaction = percent(best.reaction),
         .why = score.unsteady() ? Why::Unsteady
-            : best.picture == ideal ? Why::Best
+            : full ? Why::Best
             : score.tooHeavy(ideal) ? Why::SwitchLimit
                                     : Why::NetworkLimit,
+        .level = score.level(),
         .partial = known.partial(),
         .reading = known.reading(),
         .minutes = known.minutes(),
-        .roomForMore = screenOf(profile) == Screen::Tv && known.roomForTv() && best.picture != ideal,
+        .roomForMore = screenOf(profile) == Screen::Tv && known.roomForTv() && !full,
         .worse = known.worse() && !score.unsteady()};
     if (known.analysed())
         choice.age = std::max<Day>(0, today() - *known.analysed());

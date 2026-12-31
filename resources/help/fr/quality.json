@@ -66,7 +66,7 @@
   },
   "settings/autoPicture": {
     "title": "Réglage automatique",
-    "body": "Akira mesure le réseau pendant une partie, 1 à 3 minutes : débit reçu, ping et ses pics, données perdues, et ce que la Switch arrive à suivre. Il note ensuite chaque combinaison de définition, fluidité et débit, et utilise le meilleur équilibre.\nChaque Wi-Fi est mesuré une seule fois, et une fois de plus par le VPN ; les réglages trouvés sont ensuite gardés, partie après partie, jusqu’à ce que vous refassiez l’analyse. Désactivé, vos réglages reviennent ; réactivé, la dernière analyse sert aussitôt.",
+    "body": "Akira mesure le réseau pendant une partie, 2 à 4 minutes : débit reçu, ping et ses pics, données perdues, et ce que la Switch arrive à suivre. Il note ensuite chaque combinaison de définition, fluidité et débit, et utilise le meilleur équilibre.\nChaque Wi-Fi est mesuré une seule fois, et une fois de plus par le VPN ; les réglages trouvés sont ensuite gardés, partie après partie, jusqu’à ce que vous refassiez l’analyse. Désactivé, vos réglages reviennent ; réactivé, la dernière analyse sert aussitôt.",
     "image": ""
   },
   "settings/autoAgain": {

@@ -18,7 +18,7 @@ public:
     /// How many pictures are tried at most.
     static constexpr int mostTries = 4;
     /// A picture that settles nothing is not measured for longer than this.
-    static constexpr int mostWindows = 30;
+    static constexpr int mostWindows = 42;
     /// A picture that hardly moves is told of after this many.
     static constexpr int stillAfter = 4;
 

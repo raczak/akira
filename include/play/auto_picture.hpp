@@ -51,6 +51,7 @@ public:
         int steadiness = 0;
         int reaction = 0;
         Why why = Why::Unknown;
+        PictureScore::Level level = PictureScore::Level::Excellent;
         /// The picture stood too still to show all the network can do.
         bool partial = false;
         WayRecord::Reading reading;

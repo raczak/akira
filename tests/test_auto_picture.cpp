@@ -200,11 +200,11 @@ TEST(picture_score_finds_the_balance_for_each_screen_and_what_it_carries)
 {
     // What an experienced player would choose by hand for each network.
     struct Case { StreamProfile profile; double carries; int height; int least; int most; };
-    for (const Case& each : { Case{ StreamProfile::Local, 100.0, 720, 10000, 15000 }, Case{ StreamProfile::LocalTv, 100.0, 1080, 15000, 20000 },
-             Case{ StreamProfile::VpnTv, 100.0, 1080, 12000, 15000 }, Case{ StreamProfile::Vpn, 100.0, 720, 10000, 15000 },
-             Case{ StreamProfile::Local, 9.0, 720, 6000, 7000 }, Case{ StreamProfile::LocalTv, 9.0, 720, 6000, 7000 },
-             Case{ StreamProfile::LocalTv, 17.0, 1080, 12000, 12000 }, Case{ StreamProfile::Vpn, 5.2, 540, 4000, 4000 },
-             Case{ StreamProfile::Vpn, 3.2, 540, 2000, 2500 }, Case{ StreamProfile::Remote, 7.0, 540, 5000, 5000 } }) {
+    for (const Case& each : { Case{ StreamProfile::Local, 100.0, 720, 13000, 15000 }, Case{ StreamProfile::LocalTv, 100.0, 1080, 22500, 25000 },
+             Case{ StreamProfile::VpnTv, 100.0, 1080, 17000, 20000 }, Case{ StreamProfile::Vpn, 100.0, 720, 12000, 15000 },
+             Case{ StreamProfile::Local, 9.0, 720, 6500, 7500 }, Case{ StreamProfile::LocalTv, 9.0, 720, 6500, 7500 },
+             Case{ StreamProfile::LocalTv, 17.0, 1080, 12000, 14000 }, Case{ StreamProfile::Vpn, 5.2, 540, 4000, 4500 },
+             Case{ StreamProfile::Vpn, 3.2, 540, 2200, 2700 }, Case{ StreamProfile::Remote, 7.0, 540, 5000, 6000 } }) {
         Fixture fixture;
         const auto run = fixture.analyse(each.profile, Network{ .carriesMbps = each.carries, .trip = 30.0 });
         const StreamPicture& picture = run.choice.picture;
@@ -234,12 +234,12 @@ TEST(picture_score_ranks_without_a_weak_spot)
     }
 }
 
-TEST(analysis_of_a_good_network_takes_one_picture_and_little_more_than_a_minute)
+TEST(analysis_of_a_good_network_takes_one_picture_and_two_minutes)
 {
     Fixture fixture;
     const auto run = fixture.analyse(StreamProfile::Local, Network{});
     CHECK_EQ(run.tries, 1);
-    CHECK(run.seconds <= 75);
+    CHECK(run.seconds <= 135);
     CHECK(run.choice.why == Why::Best);
     CHECK(run.choice.known());
     CHECK(!run.choice.partial);
@@ -305,7 +305,7 @@ TEST(analysis_of_a_still_picture_stays_careful_and_says_so)
     CHECK(run.choice.partial);
     CHECK(run.choice.known());
     CHECK(run.choice.picture.bitrate <= 6000);
-    CHECK(run.seconds <= 200);
+    CHECK(run.seconds <= 230);
 }
 
 TEST(analysis_shows_how_far_it_is)
@@ -315,8 +315,8 @@ TEST(analysis_shows_how_far_it_is)
     akira::play::PictureAnalysis analysis(*fixture.automatic, StreamProfile::Local);
     int before = analysis.progress().percent;
     CHECK_EQ(before, 0);
-    CHECK(analysis.progress().left == std::chrono::seconds(60));
-    for (int each = 0; each < 11; ++each) {
+    CHECK(analysis.progress().left == std::chrono::seconds(120));
+    for (int each = 0; each < 23; ++each) {
         CHECK(analysis.learn(fixture.window(analysis.picture(), Network{})) == akira::play::PictureAnalysis::Step::Measuring);
         CHECK(analysis.progress().percent > before);
         before = analysis.progress().percent;
@@ -325,8 +325,7 @@ TEST(analysis_shows_how_far_it_is)
     CHECK(analysis.learn(fixture.window(analysis.picture(), Network{})) == akira::play::PictureAnalysis::Step::Done);
     // Measured with room to spare, played with a little less.
     CHECK(analysis.changes());
-    CHECK_EQ(analysis.picture().bitrate, 12500);
-    CHECK_EQ(fixture.automatic->choose(StreamProfile::Local).picture.bitrate, 10000);
+    CHECK(analysis.picture().bitrate > fixture.automatic->choose(StreamProfile::Local).picture.bitrate);
 }
 
 TEST(analysis_forgives_one_cut_and_goes_lower_after_two)
@@ -364,6 +363,114 @@ TEST(analysis_given_up_brings_back_what_was_known)
     CHECK(fixture.automatic->needsAnalysis(StreamProfile::Local));
 }
 
+namespace {
+
+/// What a network does from one window to the next.
+struct Weather {
+    const char* name;
+    double trip;
+    double jitter;
+    double loss;
+    /// Megabits per second at that window, and whether it goes wrong by itself.
+    double (*carries)(int window);
+    bool (*fault)(int window, double dice);
+    int least;
+    int most;
+};
+
+double plenty(int) { return 200.0; }
+bool never(int, double) { return false; }
+
+}
+
+TEST(analysis_judges_the_usual_state_of_a_network_and_not_its_moments)
+{
+    using Level = akira::play::PictureScore::Level;
+    const Weather weathers[] = {
+        { "perfect", 4.0, 2.0, 0.0, plenty, never, 13000, 15000 },
+        { "perfect, one drop", 4.0, 2.0, 0.0, plenty, [](int at, double) { return at == 9; }, 13000, 15000 },
+        { "perfect, stray drops", 4.0, 2.0, 0.0, plenty, [](int at, double) { return at % 17 == 5; }, 12000, 15000 },
+        { "perfect, 20 s bad at the start", 4.0, 2.0, 0.0, plenty, [](int at, double) { return at < 4; }, 12000, 15000 },
+        { "perfect, 30 s bad in the middle", 4.0, 2.0, 0.0, plenty, [](int at, double) { return at >= 10 && at < 16; }, 12000, 15000 },
+        { "great for 40 s, then 5 Mbps", 15.0, 6.0, 0.1, [](int at) { return at < 8 ? 200.0 : 5.0; }, never, 3000, 4500 },
+        { "great for 1 min 40, then 5 Mbps", 15.0, 6.0, 0.1, [](int at) { return at < 20 ? 200.0 : 5.0; }, never, 3000, 4500 },
+        { "great and poor by turns", 15.0, 6.0, 0.1, [](int at) { return at / 4 % 2 == 0 ? 200.0 : 6.0; }, never, 3500, 5500 },
+        { "average, 12 Mbps", 35.0, 12.0, 0.2, [](int) { return 12.0; }, never, 9000, 11000 },
+        { "average, 12 Mbps with drops", 35.0, 12.0, 0.2, [](int) { return 12.0; }, [](int, double dice) { return dice < 0.04; }, 8000, 11000 },
+        { "slow, 5 Mbps", 50.0, 20.0, 0.3, [](int) { return 5.0; }, never, 3500, 4500 },
+        { "far but clean", 90.0, 10.0, 0.0, plenty, never, 10000, 15000 },
+    };
+    int before = 0;
+    for (const Weather& each : weathers) {
+        int lowest = 100000;
+        int highest = 0;
+        int longest = 0;
+        Level level = Level::Weak;
+        for (unsigned seed = 1; seed <= 25; ++seed) {
+            Fixture fixture;
+            fixture.random.seed(seed);
+            fixture.automatic->enter(StreamProfile::Local, "home");
+            akira::play::PictureAnalysis analysis(*fixture.automatic, StreamProfile::Local);
+            int at = 0;
+            int seconds = 10;
+            for (; at < 400; ++at) {
+                const StreamPicture picture = analysis.picture();
+                const double asked = picture.bitrate / 1000.0 * (0.8 + 0.15 * fixture.chance(fixture.random));
+                const double carries = each.carries(at);
+                const bool full = asked > carries;
+                const bool wrong = full || each.fault(at, fixture.chance(fixture.random));
+                seconds += 5;
+                const auto step = analysis.learn(LinkWindow{ .picture = picture, .receivedMbps = std::min(asked, carries), .roundTrip = each.trip,
+                    .slowRoundTrip = each.trip + (full ? 90.0 : each.jitter), .lossPercent = wrong ? 4.0 : each.loss,
+                    .picturesLost = wrong ? 9U : 0U, .decodeMs = 5.0 });
+                if (step == akira::play::PictureAnalysis::Step::Done)
+                    break;
+                if (step == akira::play::PictureAnalysis::Step::Changing)
+                    seconds += 18;
+            }
+            const auto choice = fixture.automatic->choose(StreamProfile::Local);
+            lowest = std::min(lowest, choice.picture.bitrate);
+            highest = std::max(highest, choice.picture.bitrate);
+            longest = std::max(longest, seconds);
+            level = choice.level;
+        }
+        std::printf("      %-34s %5d to %5d kbps, level %d, at most %d s\n", each.name, lowest, highest, 4 - static_cast<int>(level), longest);
+        CHECK(lowest >= each.least);
+        CHECK(highest <= each.most);
+        CHECK(longest <= 360);
+        if (&each < &weathers[5])
+            CHECK(level == Level::Excellent);
+        ++before;
+    }
+    CHECK_EQ(before, 12);
+}
+
+TEST(analysis_follows_the_network_step_by_step)
+{
+    // The more a network carries, the better the picture, without a wide gap between two steps, on either screen.
+    struct Case { StreamProfile profile; double full; int steps; };
+    for (const Case& each : { Case{ StreamProfile::Local, 13.0, 35 }, Case{ StreamProfile::Remote, 13.0, 35 }, Case{ StreamProfile::Vpn, 13.0, 35 },
+             Case{ StreamProfile::LocalTv, 20.0, 42 }, Case{ StreamProfile::RemoteTv, 20.0, 42 }, Case{ StreamProfile::VpnTv, 17.0, 42 } }) {
+        std::string shown;
+        StreamPicture before{ .bitrate = 0 };
+        int steps = 0;
+        for (double carries = 2.6; carries <= 26.0; carries += 0.2) {
+            Fixture fixture;
+            const StreamPicture picture = fixture.analyse(each.profile, Network{ .carriesMbps = carries }).choice.picture;
+            CHECK(picture.bitrate >= before.bitrate);
+            CHECK(picture.bitrate / 1000.0 >= std::min(carries * 0.72, each.full * 0.9));
+            CHECK(before.bitrate == 0 || picture.bitrate - before.bitrate <= std::max(1100, before.bitrate / 8));
+            if (picture != before) {
+                ++steps;
+                shown += " " + std::to_string(toInt(picture.resolution)) + "/" + std::to_string(picture.bitrate / 100);
+            }
+            before = picture;
+        }
+        std::printf("      way %d: %d steps%s\n", static_cast<int>(each.profile), steps, shown.c_str());
+        CHECK(steps >= each.steps);
+    }
+}
+
 TEST(auto_picture_asks_for_an_analysis_once_for_each_network_and_way)
 {
     Fixture fixture;
@@ -377,8 +484,10 @@ TEST(auto_picture_asks_for_an_analysis_once_for_each_network_and_way)
     CHECK(!fixture.automatic->needsAnalysis(StreamProfile::LocalTv));
     const auto docked = fixture.automatic->choose(StreamProfile::LocalTv);
     CHECK(docked.picture.resolution == VideoResolution::P1080);
-    CHECK(docked.picture.bitrate <= 12500);
+    CHECK(docked.picture.bitrate <= 18750);
     CHECK(docked.roomForMore);
+    // The network is the same one, however little of it was asked.
+    CHECK(docked.level == akira::play::PictureScore::Level::Excellent);
     fixture.analyse(StreamProfile::LocalTv, Network{});
     CHECK(!fixture.automatic->needsAnalysis(StreamProfile::LocalTv));
     CHECK(!fixture.automatic->choose(StreamProfile::LocalTv).roomForMore);
@@ -606,7 +715,7 @@ TEST(analysis_run_measures_applies_and_says_so_by_itself)
     Session session(fixture);
     session.open(StreamProfile::Local);
     CHECK(session.run.running());
-    const int cuts = session.play({ .carriesMbps = 6.0 }, 180);
+    const int cuts = session.play({ .carriesMbps = 6.0 }, 260);
     CHECK(cuts >= 1);
     CHECK(cuts <= 3);
     CHECK(!session.run.running());
@@ -619,7 +728,7 @@ TEST(analysis_run_measures_applies_and_says_so_by_itself)
     Fixture easy("akira-auto-picture-easy");
     Session smooth(easy);
     smooth.open(StreamProfile::Local);
-    CHECK_EQ(smooth.play({}, 120), 1);
+    CHECK_EQ(smooth.play({}, 180), 1);
     CHECK(smooth.phases == std::set({ Phase::Measuring, Phase::Applying, Phase::Outcome }));
     // And it is quiet from then on, in this game and in the next.
     session.phases.clear();

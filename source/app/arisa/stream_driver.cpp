@@ -951,10 +951,10 @@ void StreamDriver::logChoice()
 void StreamDriver::logChoice(const play::AutoPicture::Choice& chosen)
 {
     log::info("[AUTO] {} at {} fps and {} kbps shown on {} lines, sharpening {}%: {}{}; image {}, steadiness {}, reaction {}; "
-              "{} min known, {:.0f} ms (up to {:.0f}), {:.1f}% lost, {:.1f} Mbps received",
+              "connection {} of 4, {} min known, {:.0f} ms (up to {:.0f}), {:.1f}% lost, {:.1f} Mbps received",
         play::toString(chosen.picture.resolution), play::toInt(chosen.picture.fps), chosen.picture.bitrate, chosen.screenLines,
         chosen.sharpening, inWords(chosen.why), chosen.partial ? ", from a picture that hardly moved" : "", chosen.image, chosen.steadiness,
-        chosen.reaction, chosen.minutes, chosen.reading.roundTrip, chosen.reading.slowRoundTrip, chosen.reading.lossPercent,
+        chosen.reaction, 4 - static_cast<int>(chosen.level), chosen.minutes, chosen.reading.roundTrip, chosen.reading.slowRoundTrip, chosen.reading.lossPercent,
         chosen.reading.receivedMbps);
 }
 

@@ -15,10 +15,20 @@ constexpr double imageWeight = 0.40;
 constexpr double steadinessWeight = 0.35;
 constexpr double reactionWeight = 0.25;
 
-/// Of what a network carries at best, the share that leaves room for its bad moments.
-constexpr double safeShare = 0.8;
+/// Of what a network can be counted on for, the share that leaves room for its bad moments.
+constexpr double safeShare = 0.85;
 
-constexpr std::array bitrates{2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 12000, 15000, 17500, 20000, 25000};
+/// Fine steps where little data makes the difference, wider ones where it is hardly seen.
+auto bitrates() -> const std::vector<int>&
+{
+    static const std::vector<int> steps = [] {
+        std::vector<int> made;
+        for (int kbps = 2000; kbps <= 25000; kbps += kbps < 6000 ? 200 : kbps < 15000 ? 500 : 1000)
+            made.push_back(kbps);
+        return made;
+    }();
+    return steps;
+}
 
 }
 
@@ -81,13 +91,13 @@ auto PictureScore::careful(StreamProfile profile, bool fsr4k) -> int
 auto PictureScore::candidates(StreamProfile profile, bool fsr4k) -> std::vector<StreamPicture>
 {
     const bool tunnel = routeOf(profile) == StreamProfile::Vpn;
-    // The tunnel is worked out by the processor of the console, which also has the game to show.
-    const int most = tunnel || screenLines(profile, fsr4k) <= 720 ? 15000 : fsr4k ? 25000 : 20000;
+    // The tunnel is worked out by the processor of the Switch, which also has the game to show.
+    const int most = screenLines(profile, fsr4k) <= 720 ? 15000 : tunnel ? 20000 : 25000;
     struct Size { VideoResolution resolution; int least; int most; };
     std::vector<StreamPicture> found;
     for (const Size& size : {Size{VideoResolution::P540, 2000, 8000}, Size{VideoResolution::P720, 4000, 15000}, Size{VideoResolution::P1080, 8000, 25000}})
         for (const VideoFps fps : {VideoFps::Fps30, VideoFps::Fps60})
-            for (const int kbps : bitrates)
+            for (const int kbps : bitrates())
                 if (kbps >= size.least && kbps <= size.most && kbps <= most)
                     found.push_back(StreamPicture{.resolution = size.resolution, .fps = fps, .bitrate = kbps});
     return found;
@@ -102,10 +112,11 @@ auto PictureScore::tooHeavy(const StreamPicture& picture) const -> bool
 
 auto PictureScore::clarity(const StreamPicture& picture) -> double
 {
-    const double height = toInt(picture.resolution);
-    const double bitsPerPoint = picture.bitrate * 1000.0 / (height * height * 16.0 / 9.0 * toInt(picture.fps));
-    // Rises fast, then flattens: past a point more data is hardly seen.
-    return 1.0 - std::exp(-std::pow(bitsPerPoint / 0.055, 1.3));
+    // What a clean picture needs grows more slowly than its number of points: neighbours look alike.
+    constexpr double wanted720 = 3500.0;
+    const double points = std::pow(toInt(picture.resolution) / 720.0, 2.0) * toInt(picture.fps) / 60.0;
+    // Rises fast, then ever more slowly: each step up is still seen, a little less than the one before.
+    return 1.0 - std::exp(-picture.bitrate / (wanted720 * std::pow(points, 0.75)));
 }
 
 auto PictureScore::imageOf(const StreamPicture& picture) const -> double
@@ -121,16 +132,12 @@ auto PictureScore::imageOf(const StreamPicture& picture) const -> double
 
 auto PictureScore::steadinessOf(const StreamPicture& picture) const -> double
 {
-    // Every bit of data has some way to go wrong, on any network.
-    double trouble = 0.0015 * picture.bitrate / 1000.0;
+    // On a network without a fault, more data costs nothing; the worse it is, the more every bit of it may go wrong.
+    double trouble = 0.004 * (1.0 - known->grade()) * picture.bitrate / 1000.0;
     if (hopeless)
         trouble += brokenShare;
     else if (proven > 0) {
-        double share = 0.0;
-        for (const WayRecord::Tally& each : known->tallies())
-            if (each.holds() && each.kbps == proven)
-                share = std::max(share, each.share());
-        trouble += share * std::min(1.0, 0.5 + 0.5 * picture.bitrate / proven);
+        trouble += known->lasting() * std::min(1.0, 0.5 + 0.5 * picture.bitrate / proven);
     } else if (broken > 0) {
         const double used = static_cast<double>(picture.bitrate) / std::max(1, ceiling);
         trouble += 0.02 + brokenShare * std::clamp((used - safeShare) / (1.0 - safeShare), 0.0, 1.0);
@@ -192,6 +199,15 @@ auto PictureScore::ideal() const -> Rated
     const WayRecord nothing;
     PictureScore untroubled(profile, fsr4k, nothing);
     return untroubled.ranked().front();
+}
+
+auto PictureScore::level() const -> Level
+{
+    const double wanted = ideal().picture.bitrate;
+    // Only a picture that did not come through shows a limit of the network; the others were just not asked more.
+    const double carried = broken > 0 ? std::min(1.0, limit / wanted) : 1.0;
+    const double mark = std::pow(known->grade(), 0.6) * std::pow(carried, 0.4) * (hopeless ? 0.5 : 1.0);
+    return mark >= 0.90 ? Level::Excellent : mark >= 0.78 ? Level::VeryGood : mark >= 0.64 ? Level::Good : mark >= 0.48 ? Level::Fair : Level::Weak;
 }
 
 }

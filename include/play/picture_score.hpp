@@ -28,6 +28,9 @@ public:
         double total = 0.0;
     };
 
+    /// How good the connection is, in the words of the player.
+    enum class Level { Excellent, VeryGood, Good, Fair, Weak };
+
     PictureScore(StreamProfile profile, bool fsr4k, const WayRecord& known);
 
     /// Every picture this way can be trusted with, the best first; never empty.
@@ -39,6 +42,8 @@ public:
     auto ideal() const -> Rated;
     /// Whether the network fails whatever is asked of it.
     auto unsteady() const -> bool { return hopeless; }
+    /// The network by itself, and how much it carries of what that screen would like.
+    auto level() const -> Level;
     /// Whether that much detail is more than the Switch decodes in time.
     auto tooHeavy(const StreamPicture& picture) const -> bool;
 
